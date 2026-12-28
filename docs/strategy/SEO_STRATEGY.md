@@ -22,6 +22,7 @@ These topics guide page titles and content. Keyword stuffing is not allowed.
 - Open Graph and Twitter card metadata with a preview image.
 - An XML sitemap of indexable pages.
 - `robots.txt` that allows crawling and points to the sitemap.
+- A Google Search Console verification tag on every page.
 - Semantic HTML with one `h1` per page.
 - Structured data: `SoftwareSourceCode` on the homepage, `TechArticle` and `BreadcrumbList` in docs, `BlogPosting` on articles.
 - An RSS feed for the blog.

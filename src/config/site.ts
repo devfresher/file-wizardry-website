@@ -13,6 +13,7 @@ export const site = {
   npm: 'https://www.npmjs.com/package/express-file-wizardry',
   ogImage: '/brand/og-default.png',
   author: 'Usman Soliu',
+  googleSiteVerification: 'MxhuTbts3-HJN_VcADX13MU-kbpZMWD7R3zdLJCv6s8',
 } as const;
 
 export const announcement = {

@@ -28,6 +28,12 @@ describe('metadata', () => {
     expect(page.body.match(/<h1[\s>]/g)).toHaveLength(1);
   });
 
+  it('includes the Google Search Console verification tag', () => {
+    expect(byRoute.get('/')!.html).toContain(
+      `<meta name="google-site-verification" content="${site.googleSiteVerification}">`,
+    );
+  });
+
   it('only hides legacy docs and the 404 page from search', () => {
     const hidden = pages.filter((p) => p.noindex).map((p) => p.route);
     expect(hidden).toContain('/404');
