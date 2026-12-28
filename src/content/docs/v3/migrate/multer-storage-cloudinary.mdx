@@ -113,6 +113,7 @@ app.listen(3000);
 - **Access is limited to two modes.** Cloudinary's `private` delivery type is not available.
 - **Files are sent in buffered parts** of 6 to 20 MB, one at a time.
 - **Deletion uses `key`.** Save `key`, which has the form `image/upload/name`, and pass it to `upload.remove()`.
+- **Cleanup after a rejected request is optional.** Files stay stored by default if your handler rejects the request. Remove them with `upload.remove()` or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 If you stored public IDs from multer-storage-cloudinary, prefix them with the resource type and delivery type before passing them to `upload.remove()`:
 

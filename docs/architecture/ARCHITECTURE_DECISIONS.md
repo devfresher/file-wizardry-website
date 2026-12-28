@@ -121,3 +121,13 @@ Each record states the context, the decision and its consequences. Add a new rec
 **Decision:** Serve the site from `https://filewizardry.pages.dev`. The address lives in `src/config/site.ts`, and `robots.txt` is generated from it. Only preview deployments on `*.filewizardry.pages.dev` are marked `noindex`.
 
 **Consequences:** The site can launch without a domain. If Cloudflare assigns a different address, update `site.ts` and the install command in `src/content/docs/v3/ai-agents.mdx`. Moving to a custom domain later needs the same change, a redirect from the Pages address and new links in the package repository.
+
+## ADR-015: Cloudflare Web Analytics
+
+**Status:** Accepted.
+
+**Context:** After launch, the maintainer wants to know how many people visit the site and which pages they read.
+
+**Decision:** Use Cloudflare Web Analytics through the Pages project's one-click setup. The Content Security Policy allows `https://static.cloudflareinsights.com` for the script and `https://cloudflareinsights.com` for reports.
+
+**Consequences:** Page views and referrers are measured without cookies or a new dependency. Cloudflare injects the script at deployment, so it is absent from local builds. It cannot record custom events, and some ad blockers hide visits.

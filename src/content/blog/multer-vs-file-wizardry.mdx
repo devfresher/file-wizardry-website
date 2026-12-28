@@ -1,6 +1,6 @@
 ---
 title: Multer vs File Wizardry
-description: A side-by-side look at Multer 2.5.0 and File Wizardry 3.0.0, covering validation, storage, errors, cleanup and TypeScript.
+description: A side-by-side look at Multer 2.5.0 and File Wizardry 3.1.0, covering validation, storage, errors, cleanup and TypeScript.
 publishedAt: 2026-12-28
 author: Usman Soliu
 category: Comparisons
@@ -11,7 +11,7 @@ related: [/docs/compare/multer, /docs/migrate/multer]
 
 File Wizardry is built on Multer. When you call `upload.single()` in File Wizardry, Multer is the library parsing the multipart request underneath. So this comparison is about where you want the rest of the upload work to live: in your own code around Multer, or in a layer that ships it for you.
 
-I maintain File Wizardry, so read this with that in mind. I have tried to describe both tools by what their source does. The versions here are Multer 2.5.0 and `express-file-wizardry` 3.0.0.
+I maintain File Wizardry, so read this with that in mind. I have tried to describe both tools by what their source does. The versions here are Multer 2.5.0 and `express-file-wizardry` 3.1.0.
 
 ## The same task in both
 
@@ -139,13 +139,9 @@ An `UploadError` has an `errorCode`, a `status` and an `expose` flag. Express us
 
 Both remove files already stored by a request when that upload fails. Multer calls the storage engine's `_removeFile` and reports cleanup failures on `storageErrors`. File Wizardry calls the adapter's `remove` and reports cleanup failures on `cleanupErrors`.
 
-Neither removes files when your own handler later rejects the request. With File Wizardry you call `upload.remove(file)`. With Multer you delete the file using whatever your storage engine provides.
+By default, neither removes files when your own handler later rejects the request. With File Wizardry you call `upload.remove(file)`. With Multer you delete the file using whatever your storage engine provides.
 
-<Callout type="note" title="Update for 3.1.0">
-
-Version 3.1.0 added the optional [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) setting, which removes stored files after a response finishes with status 400 or higher. It is off by default.
-
-</Callout>
+File Wizardry also has an optional [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) setting, which removes the stored files after a response finishes with status 400 or higher. Files stay if the client disconnects before the response finishes.
 
 ## TypeScript
 

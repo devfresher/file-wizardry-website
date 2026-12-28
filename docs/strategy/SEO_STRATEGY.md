@@ -48,6 +48,6 @@ Static HTML, minimal JavaScript, self-hosted fonts and fixed image dimensions su
 
 ## After launch
 
-The maintainer can submit the sitemap to Google Search Console and Bing Webmaster Tools. Updating the npm `homepage` field to filewizardry.pages.dev is a change in the package repository.
+Search Console and Bing tasks are tracked in the [Post-launch Action Plan](../post-launch-action-plan.md#a-seo-and-search-engine-verification). The npm `homepage` field points to filewizardry.pages.dev since 3.1.0.
 
 Related: [AI Discoverability Strategy](AI_DISCOVERABILITY_STRATEGY.md) · [Website Requirements](../website/WEBSITE_REQUIREMENTS.md)

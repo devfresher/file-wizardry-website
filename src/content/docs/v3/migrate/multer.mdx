@@ -132,6 +132,7 @@ app.listen(3000);
 - **Memory storage has a ceiling.** Rules above 50 MB are refused unless you raise `memory({ maxFileSize })`.
 - **Text-field limits are fixed.** 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100.
 - **The body must be unread.** Earlier middleware that reads the body causes `MALFORMED_BODY`.
+- **Cleanup after a rejected request is optional.** Files stay stored by default if your handler rejects the request. Remove them with `upload.remove()` or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 `req.file` and `req.files` are still filled in the Multer shape, but each object is a File Wizardry file. Code that reads `req.file.filename` or `req.file.destination` gets `undefined`, even when `@types/multer` is still installed and TypeScript accepts it.
 

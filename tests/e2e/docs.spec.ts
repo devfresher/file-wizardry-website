@@ -19,6 +19,19 @@ test('sidebar, pagination and breadcrumbs navigate', async ({ page, isMobile }) 
   await expect(page).toHaveURL('/docs');
 });
 
+test('migration guides are reachable from comparisons and the sidebar', async ({ page, isMobile }) => {
+  await page.goto('/docs/compare');
+  await page.locator('.prose').getByRole('link', { name: 'From Multer', exact: true }).click();
+  await expect(page).toHaveURL('/docs/migrate/multer');
+  await expect(page.locator('.code-frame-head', { hasText: 'before.ts' })).toBeVisible();
+
+  const sidebar = await openSidebar(page, isMobile);
+  await expect(sidebar.locator('a[aria-current="page"]')).toHaveText('From Multer');
+  await sidebar.getByRole('link', { name: 'From formidable', exact: true }).click();
+  await expect(page).toHaveURL('/docs/migrate/formidable');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('From formidable');
+});
+
 test('version switcher moves between v3 and v2', async ({ page, isMobile }) => {
   await page.goto('/docs/storage/s3');
   let sidebar = await openSidebar(page, isMobile);
@@ -97,15 +110,14 @@ test('search reports no results and restores focus', async ({ page }) => {
   await expect(trigger).toBeFocused();
 });
 
-test('agent prompts can be chosen and copied', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('agent prompts can be chosen and copied', async ({ page, clipboard }) => {
   await page.goto('/docs/ai-agents');
   const panel = page.locator('[data-agent-prompt]:visible');
   await expect(panel).toContainText('Add file uploads to this Express app');
   await page.getByLabel('What should the agent do?').selectOption('multer');
   await expect(panel).toHaveCount(1);
   await panel.getByRole('button', { name: 'Copy prompt' }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('from Multer to File Wizardry 3');
+  await expect.poll(() => clipboard()).toContain('from Multer to File Wizardry 3');
   await expect(panel.getByRole('link', { name: 'Read the guide' })).toHaveAttribute('href', '/docs/migrate/multer');
 
   await page.goto('/docs/migration-v3');
@@ -114,11 +126,10 @@ test('agent prompts can be chosen and copied', async ({ page, context }) => {
   await expect(panel).toContainText('req.fileValidationError');
 });
 
-test('docs pages copy as Markdown', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('docs pages copy as Markdown', async ({ page, clipboard }) => {
   await page.goto('/docs/storage/s3');
   await page.getByRole('button', { name: 'Copy as Markdown' }).click();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toMatch(/^# Amazon S3/);
+  await expect.poll(() => clipboard()).toMatch(/^# Amazon S3/);
   await page.goto('/docs/v2');
   await expect(page.getByRole('button', { name: 'Copy as Markdown' })).toHaveCount(0);
 });

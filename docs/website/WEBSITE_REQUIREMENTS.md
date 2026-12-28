@@ -20,6 +20,7 @@ A static website at `filewizardry.pages.dev` containing the homepage, documentat
 | W10 | A changelog reflecting the package releases |
 | W11 | SEO metadata, sitemap, robots.txt, RSS and structured data |
 | W12 | Generated `llms.txt` and `llms-full.txt` |
+| W13 | Cookieless page view analytics with Cloudflare Web Analytics |
 
 ## Non-functional requirements
 
@@ -40,7 +41,6 @@ A static website at `filewizardry.pages.dev` containing the homepage, documentat
 
 - User accounts, comments and newsletters.
 - A separate documentation subdomain.
-- Analytics, until decided.
 - Localisation.
 
 Related: [Page Specifications](PAGE_SPECIFICATIONS.md) · [Design System](DESIGN_SYSTEM.md)

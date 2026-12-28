@@ -28,7 +28,7 @@ filewizardry.pages.dev is the single home for File Wizardry: what it is, how to 
 - Opening Getting Started.
 - Visiting the GitHub repository.
 
-No analytics are planned at launch. Whether to add privacy-friendly analytics is an open decision.
+Cloudflare Web Analytics measures page views and referrers without cookies. It does not record individual actions such as copying the install command. See the [Deployment Guide](../operations/DEPLOYMENT_GUIDE.md#analytics).
 
 ## Principles
 

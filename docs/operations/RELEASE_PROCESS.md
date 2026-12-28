@@ -11,7 +11,7 @@ The website deploys continuously from `main`. A change is ready to merge when CI
 3. Update [Current Product Capabilities](../product/CURRENT_PRODUCT_CAPABILITIES.md).
 4. Update the pinned version in `src/config/versions.ts` and the development dependency used for example checks.
 5. Update affected documentation pages and examples, including `src/config/agents.ts` and `examples/v3/agents/`.
-6. Add the release to the changelog content.
+6. Add the release to the changelog content. Review comparison articles for behaviour that changed, and keep release announcements as written, adding an update note where needed.
 7. Update the homepage announcement if the release is significant.
 8. Run all checks and deploy.
 

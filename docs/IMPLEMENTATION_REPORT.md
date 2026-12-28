@@ -50,7 +50,7 @@ Status of the File Wizardry website on 28 December 2026. The site is live at <ht
 
 ## Not verified
 
-- Browsers other than Chrome.
+- Browsers other than Chrome at launch. Firefox and WebKit tests were added afterwards.
 - A manual pass with a screen reader.
 - Structured data in Google's Rich Results Test.
 
@@ -66,7 +66,4 @@ The open decisions are listed in the [documentation index](README.md#open-decisi
 
 ## Remaining tasks
 
-1. Confirm that Google Search Console has fetched the sitemap.
-2. Finish and approve the four planned articles, whose outlines are kept outside git.
-3. Test the site in Safari and Firefox.
-4. Add a custom domain when one is bought, following the [Deployment Guide](operations/DEPLOYMENT_GUIDE.md#custom-domain).
+Follow-up work is tracked in the [Post-launch Action Plan](post-launch-action-plan.md). A custom domain can be added later by following the [Deployment Guide](operations/DEPLOYMENT_GUIDE.md#custom-domain).

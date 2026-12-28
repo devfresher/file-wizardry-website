@@ -1,6 +1,6 @@
 # File Wizardry Documentation Index
 
-Planning and operations documentation for the File Wizardry website. These files are not published on the site. See the [Implementation Report](IMPLEMENTATION_REPORT.md) for the launch status.
+Planning and operations documentation for the File Wizardry website. These files are not published on the site. See the [Implementation Report](IMPLEMENTATION_REPORT.md) for the launch status and the [Post-launch Action Plan](post-launch-action-plan.md) for ongoing work.
 
 ## Contents
 
@@ -29,12 +29,12 @@ Planning and operations documentation for the File Wizardry website. These files
 - The site launches on the free Cloudflare Pages address `filewizardry.pages.dev`. A custom domain can follow later.
 - The S3 storage page names the MinIO 2025.5.24 check with its limits.
 - The favicon uses the white monochrome icon on a primary violet tile.
+- The site uses Cloudflare Web Analytics, enabled in the Pages project.
+- The maintainer's account of the project's origin and rewrite is recorded in [Product Overview](product/PRODUCT_OVERVIEW.md#origin-and-purpose).
 
 ## Open decisions
 
 1. The author name shown on articles.
-2. The maintainer's account of the project's origin and the reasons for the rewrite.
-3. Which roadmap items, if any, to pursue.
-4. Whether to add analytics.
-5. Whether Cloudflare R2 and Backblaze B2 work with the S3 adapter. Both remain unverified and stay off the public site until the maintainer reports those checks. See [Current Product Capabilities](product/CURRENT_PRODUCT_CAPABILITIES.md#requires-maintainer-confirmation).
-6. Whether to enable GitHub Discussions, which the package's contributing guide links to but which are currently disabled.
+2. Which roadmap items, if any, to pursue.
+3. Whether Cloudflare R2 and Backblaze B2 work with the S3 adapter. Both remain unverified and stay off the public site until the maintainer reports those checks. See [Current Product Capabilities](product/CURRENT_PRODUCT_CAPABILITIES.md#requires-maintainer-confirmation).
+4. Whether to enable GitHub Discussions, which the package's contributing guide links to but which are currently disabled.

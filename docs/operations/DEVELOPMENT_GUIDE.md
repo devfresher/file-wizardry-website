@@ -37,16 +37,16 @@ npm run dev
 | Routes and broken links | `test:build` crawls `dist/` |
 | SEO metadata and sitemap | `test:build` |
 | Code examples | `check:examples` |
-| Navigation, theme, search, mobile layout | `test:e2e` |
+| Navigation, theme, search, copy buttons, mobile layout | `test:e2e` on Chromium, Firefox and WebKit |
 | Accessibility | axe in `test:e2e` plus manual review |
 
 ## Tests
 
 - `tests/unit/` covers configuration, helpers and the homepage demo, which is checked against the real package.
 - `tests/build/` inspects the generated HTML, sitemap, RSS, llms files and deployment files.
-- `tests/e2e/` runs Playwright on desktop and mobile. `tests/e2e/server.mjs` serves `dist/` with the headers from `public/_headers`, so Content Security Policy violations fail the tests.
+- `tests/e2e/` runs Playwright on Chromium (`desktop`, `mobile`), Firefox (`firefox`) and WebKit (`webkit`, `mobile-webkit`). axe scans run on Chromium only. `tests/e2e/server.mjs` serves `dist/` with the headers from `public/_headers`, so Content Security Policy violations fail the tests.
 
-Install the browser once with `npx playwright install chromium`, or run with `PW_CHANNEL=chrome npm run test:e2e` to use an installed Chrome.
+Install the browsers once with `npx playwright install chromium firefox webkit`. `PW_CHANNEL=chrome` uses an installed Chrome for the Chromium projects. Run one engine with `npm run test:e2e -- --project=firefox`.
 
 ## Adding a docs page
 

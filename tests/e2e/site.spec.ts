@@ -1,3 +1,4 @@
+import { announcement, site } from '../../src/config/site';
 import { expect, test } from './fixtures';
 
 test('theme defaults to dark and remembers light', async ({ page }) => {
@@ -32,6 +33,27 @@ test('main navigation reaches each section', async ({ page, isMobile }) => {
   }
 });
 
+test('homepage calls to action and links lead to the right places', async ({ page }) => {
+  await page.goto('/');
+  const hero = page.locator('.hero');
+  await expect(hero.getByRole('link', { name: 'View on GitHub' })).toHaveAttribute('href', site.github);
+  const footer = page.locator('body > footer');
+  await expect(footer.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', site.github);
+  await expect(footer.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute('href', site.npm);
+
+  await hero.getByRole('link', { name: 'Get Started' }).click();
+  await expect(page).toHaveURL('/docs/getting-started');
+  await expect(page.getByRole('link', { name: 'Report it on GitHub' })).toHaveAttribute('href', new RegExp(`^${site.github}/issues/new\\?`));
+
+  await page.goto('/');
+  await page.getByRole('complementary', { name: 'Announcement' }).getByRole('link').click();
+  await expect(page).toHaveURL(announcement.href);
+  await expect(page.locator(`[id="${announcement.href.split('#')[1]}"]`)).toBeInViewport();
+
+  await footer.getByRole('link', { name: 'Comparisons' }).click();
+  await expect(page).toHaveURL('/docs/compare');
+});
+
 test('mobile menu closes with Escape and restores focus', async ({ page, isMobile }) => {
   test.skip(!isMobile);
   await page.goto('/');
@@ -43,27 +65,30 @@ test('mobile menu closes with Escape and restores focus', async ({ page, isMobil
   await expect(toggle).toBeFocused();
 });
 
-test('skip link moves to the main content', async ({ page, isMobile }) => {
+test('skip link moves to the main content', async ({ page, isMobile, browserName }) => {
   test.skip(isMobile);
   await page.goto('/');
-  await page.keyboard.press('Tab');
+  // WebKit on macOS only tabs to links with Option held.
+  await page.keyboard.press(browserName === 'webkit' && process.platform === 'darwin' ? 'Alt+Tab' : 'Tab');
   await expect(page.getByRole('link', { name: 'Skip to content' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/#main');
 });
 
-test('copy buttons copy and announce', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('copy buttons copy and announce', async ({ page, clipboard }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Copy install command' }).first().click();
   await expect(page.getByRole('status').filter({ hasText: 'Copied to clipboard' })).toHaveCount(1);
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('npm install express-file-wizardry');
+  expect(await clipboard()).toBe('npm install express-file-wizardry');
 
   await page.goto('/docs/getting-started');
   const frame = page.locator('.code-frame').first();
+  await expect(frame.locator('.code-frame-head')).toContainText('Terminal');
+  const colours = await frame.locator('pre code span[style]').evaluateAll((spans) => [...new Set(spans.map((s) => getComputedStyle(s).color))]);
+  expect(colours.length).toBeGreaterThan(1);
   await frame.getByRole('button', { name: 'Copy code' }).click();
   const code = await frame.locator('pre code').textContent();
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+  await expect.poll(() => clipboard()).toBe(code);
 });
 
 test('homepage demo switches storage and scenarios', async ({ page }) => {
@@ -97,6 +122,17 @@ test('blog filters by category', async ({ page }) => {
   await expect(posts).toHaveCount(total);
   await posts.first().getByRole('link').click();
   await expect(page).toHaveURL(/\/blog\/.+/);
+
+  const article = page.locator('article');
+  await expect(article.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(article.locator('time').first()).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}/);
+  await expect(article.locator('.prose .code-frame').first()).toBeVisible();
+  const related = article.locator('section', { has: page.getByRole('heading', { name: 'Related documentation' }) });
+  await related.getByRole('link').first().click();
+  await expect(page).toHaveURL(/\/docs/);
+  await page.goBack();
+  await page.getByRole('link', { name: 'All articles' }).click();
+  await expect(page).toHaveURL('/blog');
 });
 
 test('unknown pages return 404', async ({ page }) => {

@@ -1,6 +1,6 @@
 ---
 title: Multer-Storage-Cloudinary vs File Wizardry
-description: Comparing multer-storage-cloudinary 4.0.0 with the File Wizardry 3.0.0 Cloudinary adapter for Express uploads.
+description: Comparing multer-storage-cloudinary 4.0.0 with the File Wizardry 3.1.0 Cloudinary adapter for Express uploads.
 publishedAt: 2026-12-28
 author: Usman Soliu
 category: Comparisons
@@ -11,7 +11,7 @@ related: [/docs/compare/multer-storage-cloudinary, /docs/migrate/multer-storage-
 
 If you upload images from Express to Cloudinary, multer-storage-cloudinary is a familiar choice. It is a Multer storage engine written in TypeScript, and version 4.0.0 was released in May 2020.
 
-File Wizardry 3.0.0 includes its own Cloudinary adapter. The two make different trade-offs: multer-storage-cloudinary exposes Cloudinary's upload parameters for each file, while File Wizardry decides some of those parameters from the file's content. I maintain File Wizardry. The multer-storage-cloudinary example below uses Multer 2.5.0.
+File Wizardry 3.1.0 includes its own Cloudinary adapter. The two make different trade-offs: multer-storage-cloudinary exposes Cloudinary's upload parameters for each file, while File Wizardry decides some of those parameters from the file's content. I maintain File Wizardry. The multer-storage-cloudinary example below uses Multer 2.5.0.
 
 ## The same task in both
 
@@ -92,7 +92,7 @@ File Wizardry supplies the middleware, using Multer internally. Each field has a
 
 ## Storage
 
-The SDK versions differ. multer-storage-cloudinary 4.0.0 declares `cloudinary` `^1.21.0` as its peer dependency. File Wizardry 3.0.0 declares `cloudinary` `^2.7.0`.
+The SDK versions differ. multer-storage-cloudinary 4.0.0 declares `cloudinary` `^1.21.0` as its peer dependency. File Wizardry 3.1.0 declares `cloudinary` `^2.7.0`.
 
 multer-storage-cloudinary pipes the file stream into `upload_stream`. File Wizardry buffers the file in parts of 6 to 20 MB and sends them one at a time.
 
@@ -119,6 +119,8 @@ Duplicates are handled differently. File Wizardry sends `overwrite: false` by de
 When an upload fails, Multer calls multer-storage-cloudinary's `_removeFile`, which destroys the file by public ID using Cloudinary's default resource type. If you stored the file as `video` or `raw`, or with another delivery type, that call does not pass those values.
 
 File Wizardry encodes the resource type and delivery type in `key`, such as `video/upload/clip`, and uses them when deleting. The same `key` works with `upload.remove()` later.
+
+If your handler rejects the request after the upload, the files stay in Cloudinary with either tool. File Wizardry's optional [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) setting removes them after a response finishes with status 400 or higher.
 
 ## TypeScript
 

@@ -33,4 +33,6 @@ Share the v3 announcement article through channels the maintainer chooses.
 - Fix broken links and inaccurate examples promptly.
 - Decide which draft article to finish next.
 
+These tasks are tracked in the [Post-launch Action Plan](../post-launch-action-plan.md).
+
 Related: [Website Strategy](WEBSITE_STRATEGY.md) · [Release Process](../operations/RELEASE_PROCESS.md)

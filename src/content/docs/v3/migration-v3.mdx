@@ -1,6 +1,6 @@
 ---
 title: From v2
-description: Move an app from express-file-wizardry 2.x to the 3.0 API and check the behaviour that changes with it.
+description: Move an app from express-file-wizardry 2.x to the v3 API and check the behaviour that changes with it.
 section: Migrate
 order: 1
 ---
@@ -231,6 +231,7 @@ Check these even if your code compiles after the upgrade.
 - **Random names.** Stored names no longer include the original name. Save `originalname` if you want to show it.
 - **Cloudinary resource types.** Video and audio are stored as `video`, and PDFs and other documents as `raw`. Image transformations do not apply to raw files.
 - **File name encoding.** `originalname` is decoded as UTF-8.
+- **Cleanup after a rejected request.** Files stay stored by default if your handler rejects the request. Remove them with `upload.remove()` or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 ## Deleting files stored by version 2
 

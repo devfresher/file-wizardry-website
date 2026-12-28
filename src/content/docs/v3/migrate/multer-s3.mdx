@@ -129,10 +129,11 @@ app.listen(3000);
 - **No URL is returned.** Use your S3 client with `bucket` and `key` to read or share a file.
 - **Default keys include an extension.** multer-s3 uses random hex without one.
 - **S3 errors are wrapped.** They arrive as `STORAGE_FAILED` with the original error in `cause`.
+- **Cleanup after a rejected request is optional.** Objects stay stored by default if your handler rejects the request. Remove them with `upload.remove()` or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 <Callout type="warning" title="Fixed keys and overwrite">
 
-If you used fixed keys to replace files, you need `overwrite: true`. When a later part of the same request fails, cleanup removes the new object and the old one is lost.
+If you used fixed keys to replace files, you need `overwrite: true`. When a later part of the same request fails, cleanup removes the new object and the old one is lost. The same happens with `cleanupRejected` when your handler rejects the request.
 
 </Callout>
 

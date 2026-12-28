@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { footerNav, mainNav } from '../../src/config/navigation';
 import { site } from '../../src/config/site';
+import { versions } from '../../src/config/versions';
 import { byRoute, content, exists, pages, read, tags } from './site';
 
 const docs = content('docs');
@@ -84,6 +85,41 @@ describe('links', () => {
       }
     }
     expect(broken).toEqual([]);
+  });
+
+  it('links docs pages to their pinned release', () => {
+    for (const version of versions) {
+      for (const { id } of docs.filter((d) => d.id.startsWith(`${version.id}/`))) {
+        const route = docRoute(id);
+        const { body } = byRoute.get(route)!;
+        expect(body, route).toContain(`aria-label="Source for ${version.label}"`);
+        const releases = [...body.matchAll(/express-file-wizardry\/(?:blob|tree)\/(v\d+\.\d+\.\d+)/g)].map((m) => m[1]);
+        expect(new Set(releases), route).toEqual(new Set([version.tag]));
+      }
+    }
+  });
+
+  it('installs the documented major version', () => {
+    for (const { id, source } of docs) {
+      const version = versions.find((v) => id.startsWith(`${v.id}/`))!;
+      const major = version.packageVersion.split('.')[0];
+      const allowed = version.status === 'current' ? [undefined, major] : [major];
+      for (const [, range] of source.matchAll(/^npm install .*?\bexpress-file-wizardry(?:@(\S+))?(?=\s|$)/gm)) {
+        expect(allowed, id).toContain(range);
+      }
+    }
+  });
+
+  it('only links externally to the package repository and npm', () => {
+    const external = new Set<string>();
+    for (const page of pages) {
+      for (const { attrs } of tags(page.body, 'a')) {
+        const href = attrs.href ?? '';
+        if (/^https?:/.test(href) && !href.startsWith(site.url)) external.add(href);
+      }
+    }
+    expect(external.size).toBeGreaterThan(0);
+    expect([...external].filter((href) => href !== site.npm && href !== site.github && !href.startsWith(`${site.github}/`))).toEqual([]);
   });
 
   it('has unique ids and valid ARIA references', () => {

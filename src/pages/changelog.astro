@@ -14,7 +14,7 @@ const releases = entries.map((entry) => ({
 }));
 ---
 
-<BaseLayout title="Changelog" description={`Release history for ${site.packageName}.`}>
+<BaseLayout title={`${site.packageName} changelog`} description={`Release history for ${site.packageName}, with new features, fixes and upgrade notes for each version.`}>
   <PageHeader eyebrow="Changelog" title="What changed in each release." intro={`${site.packageName} follows semantic versioning.`} />
   <div class="container-page py-10 md:py-14">
     <ol>

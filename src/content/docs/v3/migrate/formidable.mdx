@@ -141,6 +141,7 @@ Read `status` in place of `httpCode` and `errorCode` in place of `code`.
 - **The total limit counts the whole request.** `maxTotalSize` includes text fields and multipart overhead. By default it is the sum of every field's maximum plus 1 MB.
 - **Text is limited to 1 MB in total.** formidable allows 20 MB by default.
 - **Disk storage never overwrites** an existing file.
+- **Files are stored before your handler runs.** If your handler rejects the request, remove them with `upload.remove()` or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 ## Next steps
 

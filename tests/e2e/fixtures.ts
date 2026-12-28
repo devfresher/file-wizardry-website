@@ -1,7 +1,30 @@
 import { expect, test as base, type Page } from '@playwright/test';
 
 /** Fails any test whose page logs an error or breaks the Content Security Policy. */
-export const test = base.extend<{ errors: string[] }>({
+export const test = base.extend<{ errors: string[]; clipboard: () => Promise<string> }>({
+  /** Returns a reader for copied text. Only Chromium can grant clipboard access, so other engines record writes. */
+  clipboard: async ({ page, context, browserName }, use) => {
+    if (browserName === 'chromium') {
+      await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+      await use(() => page.evaluate(() => navigator.clipboard.readText()));
+      return;
+    }
+    await page.addInitScript(() => {
+      const store = window as unknown as { copied: string };
+      store.copied = '';
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text: string) => {
+            store.copied = text;
+          },
+          write: async ([item]: ClipboardItem[]) => {
+            store.copied = await (await item.getType('text/plain')).text();
+          },
+        },
+      });
+    });
+    await use(() => page.evaluate(() => (window as unknown as { copied: string }).copied));
+  },
   errors: [
     async ({ page }, use) => {
       const errors: string[] = [];

@@ -22,7 +22,11 @@ describe('metadata', () => {
     expect(page.canonical).toBe(absolute(page.route));
     expect(meta(page.head, 'og:url')).toBe(page.canonical);
     expect(meta(page.head, 'og:title')).toBe(page.title);
+    expect(meta(page.head, 'og:description')).toBe(page.description);
     expect(meta(page.head, 'twitter:card')).toBe('summary_large_image');
+    expect(meta(page.head, 'twitter:title')).toBe(page.title);
+    expect(meta(page.head, 'twitter:description')).toBe(page.description);
+    expect(meta(page.head, 'twitter:image')).toBe(meta(page.head, 'og:image'));
     expect(exists(new URL(meta(page.head, 'og:image')!).pathname)).toBe(true);
     expect(page.html).toMatch(/<html lang="en"/);
     expect(page.body.match(/<h1[\s>]/g)).toHaveLength(1);
@@ -98,6 +102,14 @@ describe('llms files', () => {
     expect(full.match(/^Source: /gm)).toHaveLength(v3.length);
   });
 
+  it('describe the pinned release', () => {
+    expect(index).toContain(`\`${site.packageName}\` ${site.version}`);
+    expect(full).toContain(`\`${site.packageName}\` ${site.version}`);
+    expect(full).toContain('cleanupRejected');
+    expect(index).not.toContain(`${site.url}/docs/v2`);
+    expect(full).not.toContain(`Source: ${site.url}/docs/v2`);
+  });
+
   it('contain clean Markdown with working links', () => {
     expect(full).not.toMatch(/<\/?Callout|check=|context=none/);
     const links = [...(index + full).matchAll(new RegExp(`${site.url.replaceAll('.', '\\.')}(/[^)\\s#?]*)`, 'g'))].map((m) => m[1]);
@@ -107,6 +119,13 @@ describe('llms files', () => {
 });
 
 describe('content security policy', () => {
+  it('only allows Cloudflare Web Analytics from outside the site', () => {
+    const policy = read('_headers').match(/Content-Security-Policy: (.*)/)![1];
+    expect(policy.match(/https:\/\/\S+?(?=;|\s|$)/g)).toEqual(['https://static.cloudflareinsights.com', 'https://cloudflareinsights.com']);
+    expect(policy).toMatch(/script-src [^;]*https:\/\/static\.cloudflareinsights\.com;/);
+    expect(policy).toContain("connect-src 'self' https://cloudflareinsights.com;");
+  });
+
   it('allows every inline script', () => {
     const policy = read('_headers').match(/Content-Security-Policy: (.*)/)![1];
     for (const page of pages) {

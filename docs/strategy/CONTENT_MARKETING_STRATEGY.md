@@ -27,7 +27,7 @@ Attract developers by publishing technical articles that solve real upload probl
 | Secure File Upload Validation in Node.js | Security | Planned |
 | Building a Production-Ready File Upload API | Tutorials | Planned |
 
-Unpublished drafts are kept outside git in the ignored `drafts/` folder. An article marked `draft: true` in `src/content/blog/` is also excluded from the production build.
+The order of the planned articles is in the [Post-launch Action Plan](../post-launch-action-plan.md#f-blog-content-roadmap). Unpublished drafts are kept outside git in the ignored `drafts/` folder. An article marked `draft: true` in `src/content/blog/` is also excluded from the production build.
 
 ## Article standards
 
@@ -39,7 +39,7 @@ Unpublished drafts are kept outside git in the ignored `drafts/` folder. An arti
 ## Distribution
 
 - RSS feed.
-- Links from the package README once the maintainer updates it.
+- Links from the package README.
 - Sharing in developer communities where self-promotion is allowed.
 
 ## Cadence

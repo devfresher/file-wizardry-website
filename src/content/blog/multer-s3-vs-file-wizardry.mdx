@@ -1,6 +1,6 @@
 ---
 title: Multer-S3 vs File Wizardry
-description: Comparing multer-s3 3.0.1 with the File Wizardry 3.0.0 S3 adapter for streaming Express uploads to Amazon S3.
+description: Comparing multer-s3 3.0.1 with the File Wizardry 3.1.0 S3 adapter for streaming Express uploads to Amazon S3.
 publishedAt: 2026-12-28
 author: Usman Soliu
 category: Comparisons
@@ -11,7 +11,7 @@ related: [/docs/compare/multer-s3, /docs/migrate/multer-s3]
 
 multer-s3 and File Wizardry's S3 adapter solve the same storage problem in a similar way. Both stream the incoming file to S3 with `Upload` from `@aws-sdk/lib-storage`, so the whole file does not have to sit in memory.
 
-They sit at different layers. multer-s3 is a storage engine that plugs into Multer. File Wizardry's S3 adapter is one part of an upload library that also handles validation and errors. This article compares multer-s3 3.0.1, released in May 2022, used with Multer 2.5.0, against `express-file-wizardry` 3.0.0. I maintain File Wizardry.
+They sit at different layers. multer-s3 is a storage engine that plugs into Multer. File Wizardry's S3 adapter is one part of an upload library that also handles validation and errors. This article compares multer-s3 3.0.1, released in May 2022, used with Multer 2.5.0, against `express-file-wizardry` 3.1.0. I maintain File Wizardry.
 
 ## The same task in both
 
@@ -128,6 +128,8 @@ File Wizardry wraps S3 failures as `STORAGE_FAILED` with status 500 and keeps th
 Both delete stored objects when the upload fails. Multer calls multer-s3's `_removeFile`, which sends `DeleteObject`. File Wizardry calls the adapter's `remove`, which does the same.
 
 File Wizardry also exposes `upload.remove(key)` for deleting objects later. Its credentials need `s3:PutObject`, `s3:DeleteObject` and `s3:AbortMultipartUpload`.
+
+If your handler rejects the request after the upload, the objects stay in the bucket with either tool. File Wizardry's optional [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) setting removes them after a response finishes with status 400 or higher.
 
 With either tool, an object can remain if the connection drops after S3 stored it but before the response arrived. A lifecycle rule for incomplete multipart uploads is worth adding in both cases.
 

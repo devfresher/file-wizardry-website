@@ -52,7 +52,17 @@ Cloudflare issues and renews certificates automatically. Enable Always Use HTTPS
 
 `public/_headers` sets security headers and long-lived caching for hashed assets under `/_astro/`.
 
-The Content Security Policy allows scripts from the site itself and the inline theme script in `BaseLayout.astro`, which is identified by its hash. If that script changes, `npm run test:build` fails until the hash in `_headers` is updated. Inline styles are allowed because Shiki uses them. Any future third-party script, such as analytics, needs a change to this policy.
+The Content Security Policy allows scripts from the site itself and the inline theme script in `BaseLayout.astro`, which is identified by its hash. If that script changes, `npm run test:build` fails until the hash in `_headers` is updated. Inline styles are allowed because Shiki uses them. The only outside hosts allowed are those for Cloudflare Web Analytics. Any other third-party script needs a change to this policy.
+
+## Analytics
+
+Cloudflare Web Analytics counts page views without cookies.
+
+1. In Cloudflare, open the `filewizardry` Pages project, go to Metrics and select Enable under Web Analytics.
+2. Redeploy the project. Cloudflare adds its script to pages on the next deployment.
+3. Open the live site with ad blockers off and check that the browser console shows no Content Security Policy errors.
+
+The policy allows the whole `https://static.cloudflareinsights.com` host, because Cloudflare can load the script from a versioned path, and `https://cloudflareinsights.com` for reports. Do not add a second analytics script to the site. To turn analytics off, disable it in Cloudflare and remove both hosts from `public/_headers`.
 
 ## Rollback
 

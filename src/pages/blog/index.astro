@@ -9,7 +9,7 @@ const posts = await getPosts();
 const categories = blogCategories.filter((category) => posts.some((post) => post.data.category === category));
 ---
 
-<BaseLayout title="Blog" description="Release notes, comparisons and guides about file uploads in Express.js.">
+<BaseLayout title="File upload guides and comparisons" description="Release notes, comparisons and guides about file uploads in Express.js with File Wizardry.">
   <PageHeader eyebrow="Blog" title="Notes on file uploads." intro="Releases, comparisons and practical guides for handling uploads in Express.js." />
   <div class="container-page py-10 md:py-14">
     <div role="group" aria-label="Filter by category" class="mb-8 flex flex-wrap gap-2" data-filters hidden>

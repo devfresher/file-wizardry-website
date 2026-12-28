@@ -12,7 +12,12 @@ The package was first published to npm on 13 December 2023 by Usman Soliu (devFr
 
 Version 3 is a rewrite. The migration guide explains that the old API could not be made safe without breaking existing apps. Version 3 therefore introduces a new API with content checks, default limits and errors that stop the route.
 
-The maintainer's personal account of why the package was started has not been recorded. It requires maintainer input before it is used in public copy.
+The maintainer's account, given on 28 December 2026:
+
+- Several Express.js projects the maintainer worked on needed file uploads. With the tools available then, this took a lot of code, and each storage option needed its own package. The first version was built to bring those storage options together in one place.
+- Years later, while reviewing codebases that used the package, the maintainer found the developer experience lacking, with a lot of repeated code.
+- Looking into that revealed bugs. Fixing them and improving the experience in place would have meant many breaking changes, so the serious bugs were fixed first in 2.2.0, and 3.0.0 followed as a rewrite.
+- The goals for the rewrite were a small core and security-conscious defaults.
 
 ## Current offering
 
