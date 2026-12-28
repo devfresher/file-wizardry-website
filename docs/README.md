@@ -1,6 +1,6 @@
 # File Wizardry Documentation Index
 
-Planning and operations documentation for the File Wizardry website. These files are not published on the site.
+Planning and operations documentation for the File Wizardry website. These files are not published on the site. See the [Implementation Report](IMPLEMENTATION_REPORT.md) for the launch status.
 
 ## Contents
 

@@ -15,6 +15,7 @@ file-wizardry-website/
 ├── .nvmrc
 ├── docs/                     Planning and operations docs (not published)
 │   ├── README.md             Index and decision log
+│   ├── IMPLEMENTATION_REPORT.md
 │   ├── product/
 │   ├── brand/
 │   ├── strategy/
