@@ -119,6 +119,10 @@ const feedback = `${site.github}/issues/new?${new URLSearchParams({
 
 <style>
   @media (max-width: 1023.98px) {
+    /* Clear the sticky docs menu bar below the header. */
+    :global(html) {
+      scroll-padding-top: 8.5rem;
+    }
     .docs-sidebar {
       visibility: hidden;
       transform: translateX(-100%);

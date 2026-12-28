@@ -141,6 +141,12 @@ Both remove files already stored by a request when that upload fails. Multer cal
 
 Neither removes files when your own handler later rejects the request. With File Wizardry you call `upload.remove(file)`. With Multer you delete the file using whatever your storage engine provides.
 
+<Callout type="note" title="Update for 3.1.0">
+
+Version 3.1.0 added the optional [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) setting, which removes stored files after a response finishes with status 400 or higher. It is off by default.
+
+</Callout>
+
 ## TypeScript
 
 Multer's types come from the community package `@types/multer`. `req.file` is always possibly `undefined`, and `req.files` is a union of an array and an object, so handlers usually narrow it.

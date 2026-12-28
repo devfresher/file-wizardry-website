@@ -171,6 +171,12 @@ There is no `code` property, because some Express error handlers treat `code` as
 
 If any part of the upload fails or the client disconnects during it, files already stored by that request are removed. If that cleanup fails, the problems are recorded in `cleanupErrors`. Files are not removed when your own handler later rejects the request, so call `upload.remove(file)` yourself in that case.
 
+<Callout type="note" title="Update for 3.1.0">
+
+Version 3.1.0 added the optional [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) setting, which removes stored files after a response finishes with status 400 or higher. It is off by default.
+
+</Callout>
+
 The [error handling guide](/docs/guides/error-handling) lists every code.
 
 ## Storage is modular

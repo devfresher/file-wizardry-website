@@ -32,6 +32,14 @@ test('version switcher moves between v3 and v2', async ({ page, isMobile }) => {
   await expect(page).toHaveURL('/docs/storage/memory');
 });
 
+test('anchors land below the sticky bars', async ({ page, isMobile }) => {
+  await page.goto('/docs/guides/file-management#remove-files-automatically');
+  const bar = isMobile ? page.locator('[data-drawer-toggle]').locator('..') : page.locator('body > header');
+  const barBox = (await bar.boundingBox())!;
+  const heading = (await page.locator('#remove-files-automatically').boundingBox())!;
+  expect(heading.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+});
+
 test('mobile docs drawer traps focus and closes', async ({ page, isMobile }) => {
   test.skip(!isMobile);
   await page.goto('/docs');

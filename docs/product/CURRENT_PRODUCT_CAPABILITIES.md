@@ -16,7 +16,7 @@ Related: [Product Overview](PRODUCT_OVERVIEW.md) · [Value Proposition](VALUE_PR
 | License | MIT |
 | Homepage | <https://filewizardry.pages.dev>. The README links to `/docs`, `/docs/getting-started` and `/docs/api-reference` |
 
-Source paths below refer to that tag. GitHub has only one formal release entry, `v1.2.0`, so tags and npm are the release references.
+Source paths below refer to that tag. Tags and npm are the release references. GitHub has release entries for `v1.2.0` and `v3.1.0`.
 
 ## Requirements and dependencies
 
