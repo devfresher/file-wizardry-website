@@ -1,6 +1,6 @@
 ---
 title: API reference
-description: Every function, method, option and default exported by express-file-wizardry 3.0.0 and its storage and testing subpaths.
+description: Every function, method, option and default exported by express-file-wizardry 3.1.0 and its storage and testing subpaths.
 section: Reference
 order: 1
 ---
@@ -46,8 +46,14 @@ Creates an `Uploader`. The `options` argument is optional.
 | `storage` | `StorageAdapter` | `memory()` | Where files go |
 | `key` | `KeyFn` | A random UUID followed by `file.extension` | Chooses the storage key for each file |
 | `onError` | `(error: UploadError, req: Request) => unknown` | None | Replaces an upload error with your app's own error |
+| `cleanupRejected` | `boolean` | `false` | Removes the files of an upload when the response finishes with status 400 or higher |
+| `onCleanupError` | `(errors: readonly unknown[], req: Request) => unknown` | None | Receives errors from removing files after `cleanupRejected` |
 
 `onError` may be async. Only a non-null object replaces the original error. If `onError` throws an object, that object is passed on instead. Errors that are not an `UploadError` skip `onError`.
+
+With `cleanupRejected`, the files stored by that upload middleware are removed from the route's storage after the response is sent. Files stay on 2xx and 3xx responses and when the client disconnects before the response finishes. On Express 4, they also stay when an async handler rejects without a response. Express 5 turns that rejection into an error response, so the files are removed. Do not enable it on a route that saves the key before rejecting the request. See [File management](/docs/guides/file-management#clean-up-after-rejecting-a-request).
+
+`onCleanupError` may be async and is only available on `createUploader`. Without it, removal errors are dropped. An error thrown by the callback is ignored.
 
 Unknown options and invalid values throw a `TypeError` when the uploader is created. See [Upload configuration](/docs/guides/upload-configuration).
 
@@ -101,6 +107,7 @@ Text fields from the form are in `req.body`. A request that is not `multipart/fo
 |---|---|---|---|
 | `maxTotalSize` | `Size` | Sum of `maxSize × maxFiles` for every field, plus 1 MB | Largest size of the whole request |
 | `storage` | `StorageAdapter` | The uploader's storage | Storage for this route only |
+| `cleanupRejected` | `boolean` | The uploader's `cleanupRejected` | Overrides `cleanupRejected` for this route |
 
 ## Rules
 

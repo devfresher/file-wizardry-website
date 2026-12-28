@@ -6,7 +6,7 @@ These guidelines apply the [Brand Foundation](../product/BRAND_FOUNDATION.md) to
 
 - Write **File Wizardry** as two words in prose, titles and the logo.
 - Write `express-file-wizardry` in code formatting when referring to the package.
-- Use **v3** or **3.0.0** for the current release and **v2** or **2.x** for the legacy line.
+- Use **v3** or **3.1.0** for the current release and **v2** or **2.x** for the legacy line.
 - Do not shorten the brand to "FW" in public copy.
 
 ## Third-party names

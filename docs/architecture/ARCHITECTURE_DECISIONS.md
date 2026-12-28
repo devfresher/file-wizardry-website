@@ -66,7 +66,7 @@ Each record states the context, the decision and its consequences. Add a new rec
 
 **Status:** Accepted.
 
-**Decision:** Install `express-file-wizardry@3.0.0` and `@2.2.0` as development dependencies under aliases and type-check documentation examples.
+**Decision:** Install the pinned v3 release of `express-file-wizardry`, currently `@3.1.0`, and `@2.2.0` as development dependencies under aliases and type-check documentation examples.
 
 **Consequences:** Examples cannot silently drift from the released API. Cloud SDKs are needed as development dependencies.
 

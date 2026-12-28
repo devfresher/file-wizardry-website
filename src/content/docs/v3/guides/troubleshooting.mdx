@@ -34,7 +34,7 @@ app.listen(3000);
 
 ### Unknown option
 
-Correct the option name using the list in the message. The message reads like `createUploader: unknown option 'dest'. Options are storage, key, onError`.
+Correct the option name using the list in the message. The message reads like `createUploader: unknown option 'dest'. Options are storage, key, onError, cleanupRejected, onCleanupError`.
 
 `maxFiles` is only valid on `array` and `fields` rules. Passing it to `single` fails with `Upload field 'avatar': rule: unknown option 'maxFiles'`.
 
@@ -168,7 +168,9 @@ Pass the original file object from `.get(req)`, or call `remove` on that route's
 
 ### Files remain after your handler rejects a request
 
-Remove them in your handler with `upload.remove()`. Automatic cleanup covers only failures during the upload.
+By default, automatic cleanup covers only failures during the upload. Remove the files with `upload.remove()`, or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
+
+If `cleanupRejected` is already on, check that the response finished with status 400 or higher. Files stay when the client disconnects first, and on Express 4 when an async handler rejects without a response. Set `onCleanupError` to see removal failures.
 
 ### A Cloudinary file has no url
 

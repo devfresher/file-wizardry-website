@@ -10,7 +10,7 @@
 
 ## Sources
 
-The package repository at the documented tag is the source: `README.md`, `docs/`, `examples/`, `CHANGELOG.md` and `src/`. Content is reorganised into a learning path. Where the README and source disagree, the source wins and the discrepancy is reported to the maintainer. If the package later corrects its documentation without changing behaviour, the website follows those corrections. The 3.0.0 changelog entry and links to the package's migration notes use the corrections merged in [pull request #20](https://github.com/devfresher/express-file-wizardry/pull/20).
+The package repository at the documented tag is the source: `README.md`, `docs/`, `examples/`, `CHANGELOG.md` and `src/`. Content is reorganised into a learning path. Where the README and source disagree, the source wins and the discrepancy is reported to the maintainer. If the package later corrects its documentation without changing behaviour, the website follows those corrections. The 3.0.0 changelog entry includes the corrections merged in [pull request #20](https://github.com/devfresher/express-file-wizardry/pull/20).
 
 ## Content types
 

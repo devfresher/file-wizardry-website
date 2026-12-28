@@ -1,6 +1,6 @@
 ---
 title: Other upload libraries
-description: How express-fileupload, formidable, busboy and file-type relate to File Wizardry 3.0.0.
+description: How express-fileupload, formidable, busboy and file-type relate to File Wizardry 3.1.0.
 section: Compare
 order: 5
 ---
@@ -29,7 +29,7 @@ app.listen(3000);
 
 express-fileupload is a Busboy-based Express middleware. It exposes files on `req.files`, and you save each one with `file.mv()`.
 
-| Area | express-fileupload 1.6.0 | File Wizardry 3.0.0 |
+| Area | express-fileupload 1.6.0 | File Wizardry 3.1.0 |
 |---|---|---|
 | Setup | Usually mounted for the whole app | Middleware for each route |
 | Storage | Memory by default, or temporary files | Memory, disk, S3, Cloudinary, Azure and custom adapters |
@@ -46,7 +46,7 @@ Choose express-fileupload when you want a checksum or an upload timeout built in
 
 formidable is a form parser that works with any Node.js request. It also parses URL-encoded, JSON and octet-stream bodies.
 
-| Area | formidable 3.5.6 | File Wizardry 3.0.0 |
+| Area | formidable 3.5.6 | File Wizardry 3.1.0 |
 |---|---|---|
 | Frameworks | Any Node.js request | Express 4 and 5 |
 | Storage | Disk by default; cloud storage needs a custom write stream | Built-in cloud adapters and custom adapters |

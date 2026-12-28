@@ -19,9 +19,8 @@
 
 These are manual changes for the maintainer:
 
-- Set `homepage` in `package.json` to `https://filewizardry.pages.dev`.
-- Link the website from the README.
-- Upload the GitHub social preview.
+- Done in 3.1.0: `homepage` in `package.json` is `https://filewizardry.pages.dev`, and the README links to `/docs`, `/docs/getting-started` and `/docs/api-reference`.
+- Done: the GitHub social preview is uploaded.
 - Consider creating a GitHub release for `v3.0.0`.
 
 ## Announcement

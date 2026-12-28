@@ -25,7 +25,7 @@ Planning and operations documentation for the File Wizardry website. These files
 - The repository is public on GitHub under the MIT License.
 - Planning docs and the website live in the same repository.
 - The docs include prompts and an agent skill for setting up and migrating to File Wizardry.
-- The package README will link to `/docs`, `/docs/getting-started` and `/docs/api-reference` once the site is live. Keep these routes stable.
+- The package homepage points to `https://filewizardry.pages.dev`, and its README links to `/docs`, `/docs/getting-started` and `/docs/api-reference`. Keep these routes stable.
 - The site launches on the free Cloudflare Pages address `filewizardry.pages.dev`. A custom domain can follow later.
 - The S3 storage page names the MinIO 2025.5.24 check with its limits.
 

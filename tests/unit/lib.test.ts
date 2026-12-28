@@ -66,7 +66,7 @@ describe('seo', () => {
   });
 
   it('describes the package', () => {
-    expect(softwareSchema()).toMatchObject({ '@type': 'SoftwareSourceCode', alternateName: 'express-file-wizardry', version: '3.0.0' });
+    expect(softwareSchema()).toMatchObject({ '@type': 'SoftwareSourceCode', alternateName: 'express-file-wizardry', version: '3.1.0' });
   });
 
   it('builds breadcrumbs for docs pages', () => {

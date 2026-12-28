@@ -28,7 +28,7 @@ const coreRules = `- Create one uploader with \`createUploader({ storage })\` wh
 - Save \`file.key\` to find or delete a file later. Delete with \`await upload.remove(key)\`.
 - Failed uploads skip the handler and reach the Express error handler as an \`UploadError\` with \`status\` and \`errorCode\`. There is no \`code\` property. Use \`onError\` on \`createUploader\` to convert it into the app's own error type.
 - Put authentication before the upload middleware. Add rate limiting, and CSRF protection when users sign in with cookies.
-- If the handler rejects the request or fails after the upload, remove the stored files with \`upload.remove(file)\`.
+- If the handler rejects the request or fails after the upload, files stay by default. Either remove them with \`upload.remove(file)\` or set \`cleanupRejected: true\`, which removes them after a response finishes with status 400 or higher. Do not enable \`cleanupRejected\` on a route that saves the key before rejecting the request.
 - Treat \`originalname\` and \`clientMimetype\` as untrusted. Build keys from \`id\` and \`file.extension\`.
 - Keep disk uploads outside folders served by \`express.static()\`.
 - Do not read the request body in middleware that runs before the upload.`;
@@ -222,7 +222,7 @@ ${fence(examples.route)}
 
 ${fence(examples.rules)}
 
-Route options are \`maxTotalSize\` and \`storage\`. Set \`maxTotalSize\` when using memory storage for several files.
+Route options are \`maxTotalSize\`, \`storage\` and \`cleanupRejected\`. Set \`maxTotalSize\` when using memory storage for several files.
 
 ## Storage
 
@@ -251,7 +251,7 @@ Content is checked from the first 4,100 bytes, and \`file.verification\` is \`si
 | 415 | \`NOT_MULTIPART\`, \`TYPE_NOT_ALLOWED\`, \`TYPE_MISMATCH\` |
 | 500 | \`INVALID_KEY\`, \`STORAGE_FAILED\` |
 
-Log \`error.cause\` and \`error.cleanupErrors\` on the server only. An \`Error\` thrown by your own \`key\` function is passed on without \`cleanupErrors\`.
+Log \`error.cause\` and \`error.cleanupErrors\` on the server only. With \`cleanupRejected\`, set \`onCleanupError\` on \`createUploader\` to log failed removals after a response. Files stay if the client disconnects before the response finishes, and on Express 4 if an async handler rejects without a response, so catch errors and call \`next(error)\`. An \`Error\` thrown by your own \`key\` function is passed on without \`cleanupErrors\`.
 
 ## Limits of the package
 

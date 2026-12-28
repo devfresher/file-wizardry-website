@@ -38,7 +38,7 @@ app.listen(3000);
 - Inspects the first 4,100 bytes of each file before storing it. See [File validation](/docs/guides/file-validation).
 - Limits each file's size, the whole request's size and the number of files. Text fields are capped at 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100.
 - Stores files under random names by default. The client's file name is never used as a path unless your own `key` function uses it.
-- Removes files it stored when any part of the upload fails. This covers only the upload itself, so remove the files yourself if your handler fails afterwards. Removal failures are listed in the `UploadError`'s `cleanupErrors`.
+- Removes files it stored when any part of the upload fails. This covers the upload itself. If your handler fails afterwards, remove the files yourself or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) so a finished response of 400 or higher removes them. Failures while cleaning up an upload are listed in the `UploadError`'s `cleanupErrors`, and failures after `cleanupRejected` go to `onCleanupError`.
 - Refuses to replace an existing file in disk and cloud storage. Cloud adapters can be set to overwrite. Memory storage does not check for repeated keys.
 - Passes every upload failure to your error handler, so the route does not run after a failed upload.
 - Keeps internal details, such as paths and bucket names, out of `UploadError` messages.
@@ -47,7 +47,7 @@ A matching format does not make a file safe. A valid PDF can contain scripts, an
 
 ## Authenticate before the upload
 
-Place authentication before the upload middleware. If it runs afterwards, anyone can fill your storage even when your handler later rejects them.
+Place authentication before the upload middleware. If it runs afterwards, anyone can fill your storage even when your handler later rejects them. `cleanupRejected` removes those files afterwards, but they are still received and stored first.
 
 If users sign in with cookies, protect upload routes against cross-site request forgery (CSRF). Any website can make a browser submit a `multipart/form-data` form to your app. Use `SameSite` cookies or a CSRF token. Send the token in a header, because form fields are only readable after the upload has been received.
 
@@ -122,7 +122,7 @@ File Wizardry does not scan files. If other people will open them, record new fi
 
 ## Report a vulnerability
 
-Report security problems privately through [GitHub security advisories](https://github.com/devfresher/express-file-wizardry/security/advisories/new). See [SECURITY.md](https://github.com/devfresher/express-file-wizardry/blob/v3.0.0/SECURITY.md) for details and supported versions.
+Report security problems privately through [GitHub security advisories](https://github.com/devfresher/express-file-wizardry/security/advisories/new). See [SECURITY.md](https://github.com/devfresher/express-file-wizardry/blob/v3.1.0/SECURITY.md) for details and supported versions.
 
 ## Next steps
 

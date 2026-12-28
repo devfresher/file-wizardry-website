@@ -17,7 +17,7 @@ export const site = {
 } as const;
 
 export const announcement = {
-  label: 'v3.0.0',
-  text: 'express-file-wizardry 3.0.0 is out',
-  href: '/blog/introducing-express-file-wizardry-v3',
+  label: getVersion('v3').id,
+  text: `${site.packageName} ${getVersion('v3').id} is out now`,
+  href: `/changelog#${getVersion('v3').tag}`,
 } as const;

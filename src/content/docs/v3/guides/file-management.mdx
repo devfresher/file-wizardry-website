@@ -176,7 +176,58 @@ await archive.remove(key);
 
 ## Clean up after rejecting a request
 
-File Wizardry removes stored files when the upload itself fails. Once your handler runs, the files are yours. If your handler rejects the request or fails to save its record, remove them yourself.
+File Wizardry removes stored files when the upload itself fails. Once your handler runs, the files stay stored by default. If your handler rejects the request or fails to save its record, remove them yourself or turn on `cleanupRejected`.
+
+### Remove files automatically
+
+`cleanupRejected` removes the files stored by an upload middleware when the response finishes with status 400 or higher. It is off by default.
+
+```ts
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+  cleanupRejected: true,
+  onCleanupError: (errors) => console.error(errors),
+});
+
+const article = upload.fields({
+  cover: { accept: 'image' },
+  attachments: { accept: 'pdf', maxFiles: 5, optional: true },
+});
+
+app.post('/articles', requireUser, article, (req, res) => {
+  const { cover } = article.get(req);
+  const { title } = req.body as { title?: unknown };
+  if (typeof title !== 'string' || title === '') {
+    res.status(400).json({ error: 'A title is required.' });
+    return;
+  }
+  res.status(201).json({ title, cover: cover.key });
+});
+```
+
+<Callout type="warning" title="Check what the route saves">
+
+Do not enable `cleanupRejected` on a route that saves the key before rejecting the request. The saved key would point to a removed file.
+
+</Callout>
+
+- Removal starts after the response is sent and uses the route's storage.
+- Files stay on 2xx and 3xx responses.
+- Files stay if the client disconnects before the response finishes.
+- On Express 4, files stay if an async handler rejects without a response. Catch the error and pass it to `next`, or send a response. On Express 5, that rejection becomes an error response, so the files are removed.
+- If removal fails, `onCleanupError` receives the errors. Without that callback, they are dropped. `onCleanupError` may be async, and an error it throws is ignored.
+
+A route can override the uploader's setting. `onCleanupError` is only set on `createUploader`.
+
+```ts
+const draft = upload.single('draft', { accept: 'pdf' }, { cleanupRejected: true });
+```
+
+The package's [form example](https://github.com/devfresher/express-file-wizardry/blob/v3.1.0/examples/article-form.ts) uses this option.
+
+### Remove files yourself
+
+Call `upload.remove()` in the handler when you want to decide exactly which files go.
 
 ```ts
 const article = upload.fields({

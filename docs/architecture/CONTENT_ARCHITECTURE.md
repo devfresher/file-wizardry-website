@@ -44,7 +44,7 @@ Reading time is computed from the body. Drafts are visible in development with a
 
 ## Changelog schema
 
-`version`, `date` and `tag`. Entries are Markdown files whose body holds the release notes.
+`version`, `date` and `tag`. Entries are Markdown files whose body holds the release notes. Entries are sorted newest first, and by version when dates match.
 
 ## Versions configuration
 

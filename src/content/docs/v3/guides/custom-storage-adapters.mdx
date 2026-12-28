@@ -137,7 +137,7 @@ When an upload fails, File Wizardry waits up to 5 seconds for in-flight `store` 
 
 `remove(key)` deletes a file. It must resolve if the file is already gone and reject if deleting failed.
 
-During cleanup of a failed upload, errors from `remove` are recorded in the `UploadError`'s `cleanupErrors`. They are not reported when an `Error` from your own `key` function stopped the upload. When you call `upload.remove()`, they are passed back to you.
+During cleanup of a failed upload, errors from `remove` are recorded in the `UploadError`'s `cleanupErrors`. They are not reported when an `Error` from your own `key` function stopped the upload. With `cleanupRejected`, errors from removing files after a rejected response go to `onCleanupError`. When you call `upload.remove()`, they are passed back to you.
 
 ## Test with adapterConformance
 
@@ -190,4 +190,4 @@ Keep these details in mind when you run it:
 
 - [File management](/docs/guides/file-management) for keys and deletion
 - [Types and interfaces](/docs/api-reference/types)
-- The [disk adapter source](https://github.com/devfresher/express-file-wizardry/blob/v3.0.0/src/storage/disk.ts) as a reference implementation
+- The [disk adapter source](https://github.com/devfresher/express-file-wizardry/blob/v3.1.0/src/storage/disk.ts) as a reference implementation

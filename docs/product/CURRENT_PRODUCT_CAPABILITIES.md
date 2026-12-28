@@ -9,11 +9,12 @@ Related: [Product Overview](PRODUCT_OVERVIEW.md) · [Value Proposition](VALUE_PR
 | Item | Value |
 |---|---|
 | Package | `express-file-wizardry` |
-| Version | `3.0.0` (npm `latest`, published 28 December 2026) |
-| Git tag | `v3.0.0` |
-| Commit | `45822c3b46ea19327f2da6b6f3022cffe7d79970` |
-| Repository | <https://github.com/devfresher/express-file-wizardry/tree/v3.0.0> |
+| Version | `3.1.0` (npm `latest`, published 28 December 2026) |
+| Git tag | `v3.1.0` |
+| Commit | `74409788b0785a1cce49db31c1bbd74fd88516c2` |
+| Repository | <https://github.com/devfresher/express-file-wizardry/tree/v3.1.0> |
 | License | MIT |
+| Homepage | <https://filewizardry.pages.dev>. The README links to `/docs`, `/docs/getting-started` and `/docs/api-reference` |
 
 Source paths below refer to that tag. GitHub has only one formal release entry, `v1.2.0`, so tags and npm are the release references.
 
@@ -49,6 +50,8 @@ Defined in `src/uploader/uploader.ts` and `src/uploader/types.ts`.
 | `storage` | `StorageAdapter` | `memory()` | Where files go |
 | `key` | `KeyFn` | Random UUID plus detected extension | Chooses the storage key |
 | `onError` | `(error: UploadError, req: Request) => unknown` | None | Replaces an upload error with the app's own. May be async. A non-object result keeps the original |
+| `cleanupRejected` | `boolean` | `false` | Removes the files of an upload after the response finishes with status 400 or higher |
+| `onCleanupError` | `(errors: readonly unknown[], req: Request) => unknown` | None | Receives errors from that removal. May be async. Only on the uploader |
 
 It returns an `Uploader`:
 
@@ -67,6 +70,7 @@ It returns an `Uploader`:
 |---|---|---|
 | `maxTotalSize` | Sum of `maxSize × maxFiles` for every field, plus 1 MB | Largest size of the whole request |
 | `storage` | The uploader's storage | Storage for this route only |
+| `cleanupRejected` | The uploader's `cleanupRejected` | Overrides `cleanupRejected` for this route |
 
 ### Rules
 
@@ -197,6 +201,7 @@ An `Error` thrown by a `key` function is passed on unchanged.
 
 - If any part of the upload fails or the client disconnects, files already stored by that request are removed. Cleanup waits up to 5 seconds for in-flight storage work. Cleanup failures are recorded in `cleanupErrors`. An `Error` thrown by the app's own `key` function is passed on without them.
 - The route handler does not run after a failed upload.
+- `cleanupRejected` (`src/uploader/middleware.ts`) removes the files stored by that upload middleware, using the route's storage, after the response finishes with status 400 or higher. Files stay on 2xx and 3xx responses and when the client disconnects before the response finishes. On Express 4 they also stay when an async handler rejects without a response; Express 5 turns that into an error response, so they are removed. Removal errors go to `onCleanupError` and are dropped without it. An error thrown by the callback is ignored. Invalid values throw at setup. It should not be enabled on a route that saves the key before rejecting the request. `examples/article-form.ts` shows it in use.
 - Files are streamed to disk, S3 and Azure. Cloudinary sends the file in buffered parts of 6 to 20 MB, one at a time.
 - Text fields are limited to 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100. Each part may have at most 50 headers. These limits are fixed.
 - File names are decoded as UTF-8.
@@ -213,7 +218,7 @@ Types are bundled. `.get(req)` is typed from the rule and the storage adapter. M
 - Type detection covers only the first 4,100 bytes. A valid format can still carry harmful content.
 - Text types are the weakest check. PDFs can contain scripts and OpenDocument files can contain macros.
 - Limits apply per request. There are no per-user quotas.
-- Files are not removed if the app's own handler later rejects the request.
+- By default, files are not removed if the app's own handler later rejects the request. `cleanupRejected` removes them only after a finished response of 400 or higher.
 - No `.any()` or `.none()` equivalent, no progress events, no checksums, no resumable or direct-to-cloud uploads, and no image processing.
 - No signed URL generation. S3 and Azure return no URL.
 - Cloud `params` cannot vary per file.
@@ -225,9 +230,9 @@ Types are bundled. `.get(req)` is typed from the rule and the storage adapter. M
 
 ## Requires maintainer confirmation
 
-S3-compatible services. The public site describes them generically: set `endpoint` on the `S3Client`, and set `overwrite: true` if the service does not support conditional writes. The only named service is MinIO, on the S3 storage page. Do not name RustFS, Cloudflare R2 or Backblaze B2 on public pages, the homepage, blog posts, comparisons or llms files.
+S3-compatible services. The public site describes them generically: set `endpoint` on the `S3Client`, and set `overwrite: true` if the service does not support conditional writes. The only named service is MinIO, on the S3 storage page. Do not name RustFS, Cloudflare R2 or Backblaze B2 on public pages, the homepage, blog posts, comparisons, the changelog or llms files.
 
-- **MinIO 2025.5.24:** passed the same local S3 storage checks as RustFS, the existing local S3 test server. The maintainer ran `npm run test:storage`, and 60 tests passed: 20 each for RustFS, MinIO and Azure against Azurite. The check was merged into the package's `main` branch in [pull request #25](https://github.com/devfresher/express-file-wizardry/pull/25).
+- **MinIO 2025.5.24:** passed the same local S3 storage checks as RustFS, the existing local S3 test server. The maintainer ran `npm run test:storage`, and 60 tests passed: 20 each for RustFS, MinIO and Azure against Azurite. The check is part of the `v3.1.0` tag in `test/docker/minio.test.mts`.
   - The checks covered adapter conformance, private objects, the detected `ContentType`, `Content-Disposition: attachment` for SVG and HTML, multipart uploads, refusing existing keys unless `overwrite: true`, keeping `params` such as `CacheControl`, cleanup after a rejected file, an oversized file and a client disconnect, and hiding a missing bucket's name from the client.
   - The default conditional write, `IfNoneMatch: '*'`, worked on that build, so `overwrite: true` was not required.
   - The client used `endpoint`, region `us-east-1` and `forcePathStyle: true`.
@@ -248,22 +253,13 @@ Reference: tag `v2.2.0`, commit `9719719822ad93c4b6574afd82fabd462e30225d`, iden
 
 ## Differences in the package documentation
 
-The website follows the source where the documentation at the `v3.0.0` tag is less precise or silent.
+The website follows the source where the documentation at the `v3.1.0` tag is less precise or silent.
 
-- The 10-file `maxFiles` default applies to `array` only. A `fields` rule without `maxFiles` takes one file.
-- `matches` in a custom file type can receive more than 4,100 bytes.
-- A renamed file is stored under its detected type when the rule accepts that type.
-- SVG is stored as a download by S3 and Azure.
-- Cloudinary buffers files in parts rather than streaming them.
-- Memory storage does not prevent repeated keys.
-- `memory()`, `disk()` and `defineFileType()` ignore unknown options at runtime.
-- `req.file` and `req.files` entries lack `filename`, `destination` and `encoding`.
-- Cleanup covers only the upload itself and can fail, which is recorded in `cleanupErrors`.
 - A rule without `key` uses the uploader's `key`.
 - `UploadError.expose` is `false` for 500 errors.
-- An `Error` thrown by a `key` function reaches `next()` unchanged.
 - `upload.remove()` refuses a v2 disk file whose name fails the v3 key checks.
 - v2 disk storage ignores the `filename` option declared in its type.
 - Cloudinary URLs are hard to guess only when the key includes a random value.
 - The conformance tests call `store` directly and ignore `maxFileSize`.
 - An allowed empty file must match an accepted type by label and is reported with `verification: 'none'`.
+- Without `onCleanupError`, errors from `cleanupRejected` removal are dropped, and an error thrown by the callback is ignored.

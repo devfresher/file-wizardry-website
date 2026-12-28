@@ -64,7 +64,7 @@ In the Pages project, open Deployments, choose the last good deployment and roll
 - Search returns results.
 - `/sitemap-index.xml`, `/robots.txt`, `/rss.xml`, `/llms.txt`, `/llms-full.txt` and `/agents/file-wizardry/SKILL.md` respond.
 - Unknown URLs return the 404 page.
-- Once the site is live, point the package's homepage and README to `https://filewizardry.pages.dev`.
+- The package homepage and README link to `https://filewizardry.pages.dev`, `/docs`, `/docs/getting-started` and `/docs/api-reference`. Check that these load.
 - After Google Search Console verifies the site, submit `https://filewizardry.pages.dev/sitemap-index.xml`. Bing Webmaster Tools can import the same property from Search Console.
 
 Related: [Launch Plan](../strategy/LAUNCH_PLAN.md) · [Release Process](RELEASE_PROCESS.md)

@@ -1,6 +1,6 @@
 ---
 title: Multer
-description: How Multer 2.5.0 and File Wizardry 3.0.0 differ, and when to use each.
+description: How Multer 2.5.0 and File Wizardry 3.1.0 differ, and when to use each.
 section: Compare
 order: 2
 ---
@@ -9,14 +9,14 @@ Multer is the multipart middleware maintained in the Express organisation. File 
 
 ## At a glance
 
-| Area | Multer 2.5.0 | File Wizardry 3.0.0 |
+| Area | Multer 2.5.0 | File Wizardry 3.1.0 |
 |---|---|---|
 | Upload handling | `single`, `array`, `fields`, `none`, `any` | `single`, `array`, `fields` |
 | Storage | Memory and disk built in; third-party engines | Memory, disk, S3, Cloudinary, Azure and custom adapters |
 | Validation | Custom `fileFilter` callback | Required `accept` with content detection |
 | Limits | Configurable; most default to unlimited. Can be computed per request | Per-field limits with defaults. Fixed text-field limits |
 | Errors | `MulterError` with `code`, no HTTP status | `UploadError` with `errorCode` and HTTP `status` |
-| Cleanup | Removes stored files when an upload errors | Removes stored files when an upload fails |
+| Cleanup | Removes stored files when an upload errors | Removes stored files when an upload fails, and optionally after a rejected response |
 | TypeScript | Community types in `@types/multer` | Bundled types with inferred results |
 | Extensibility | Custom storage engines and a large engine ecosystem | `StorageAdapter` and `defineFileType()` |
 | Configuration | Minimal for a basic upload; more code for validation | A rule is required for every field |

@@ -8,6 +8,8 @@ const app = express();
 const upload = createUploader({
   storage: disk({ directory: 'private-uploads' }),
   key: ({ file, id }) => `avatars/${id}${file.extension}`,
+  cleanupRejected: true, // Removes the file after a response of 400 or higher.
+  onCleanupError: (errors) => console.error(errors),
 });
 const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
 
@@ -17,8 +19,7 @@ app.post('/avatar', requireUser, avatar, async (req, res, next) => {
     await saveAvatar(file.key);
     res.status(201).json({ key: file.key, type: file.mimetype, size: file.size });
   } catch (error) {
-    await upload.remove(file).catch(() => undefined);
-    next(error);
+    next(error); // Express 4 needs this to send an error response.
   }
 });
 

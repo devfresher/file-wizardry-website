@@ -127,7 +127,17 @@ const uploader = createUploader({
 
 Files already stored by the failed upload are removed. Cleanup waits up to 5 seconds for storage work still in progress. If removal fails, those files stay in storage and the errors are in `cleanupErrors`. An `Error` thrown by your own `key` function is passed on as it is, without `cleanupErrors`.
 
-With cloud storage, a file can remain if the connection drops after it was stored but before the service confirmed it. Files are also kept when your own handler rejects the request after a successful upload. See [File management](/docs/guides/file-management).
+With cloud storage, a file can remain if the connection drops after it was stored but before the service confirmed it. By default, files are kept when your own handler rejects the request after a successful upload. Turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) to remove them after a response finishes with status 400 or higher.
+
+Errors from that removal go to `onCleanupError` on `createUploader`, because the response has already been sent. They are dropped if you do not set it.
+
+```ts
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+  cleanupRejected: true,
+  onCleanupError: (errors, req) => console.error(req.path, errors),
+});
+```
 
 ## Next steps
 

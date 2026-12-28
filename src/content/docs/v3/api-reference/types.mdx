@@ -1,6 +1,6 @@
 ---
 title: Types and interfaces
-description: The TypeScript types exported by express-file-wizardry 3.0.0 and its subpaths.
+description: The TypeScript types exported by express-file-wizardry 3.1.0 and its subpaths.
 section: Reference
 order: 2
 ---
@@ -29,7 +29,7 @@ app.post('/avatar', requireUser, avatar, (req, res) => {
 });
 ```
 
-The listings below reproduce the declarations from the [v3.0.0 source](https://github.com/devfresher/express-file-wizardry/blob/v3.0.0/src/index.ts). Import these types from the package in your own code. Defaults and behaviour are in the [API reference](/docs/api-reference).
+The listings below reproduce the declarations from the [v3.1.0 source](https://github.com/devfresher/express-file-wizardry/blob/v3.1.0/src/index.ts). Import these types from the package in your own code. Defaults and behaviour are in the [API reference](/docs/api-reference).
 
 ## Uploader
 
@@ -38,11 +38,14 @@ interface UploaderOptions<S extends StorageAdapter = StorageAdapter> {
   storage?: S;
   key?: KeyFn;
   onError?: (error: UploadError, req: Request) => unknown;
+  cleanupRejected?: boolean;
+  onCleanupError?: (errors: readonly unknown[], req: Request) => unknown;
 }
 
 interface RouteOptions<S extends StorageAdapter = StorageAdapter> {
   maxTotalSize?: Size;
   storage?: S;
+  cleanupRejected?: boolean;
 }
 
 interface UploadMiddleware<Files> {

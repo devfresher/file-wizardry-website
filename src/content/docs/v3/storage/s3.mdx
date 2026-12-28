@@ -97,7 +97,7 @@ const storage = s3({ client, bucket: 'my-uploads' });
 
 By default the adapter sends a conditional write, `IfNoneMatch: '*'`, so an existing object is not replaced. If your service does not support conditional writes, set `overwrite: true` and read the warning below.
 
-MinIO 2025.5.24, from Bitnami's legacy Docker image, passed the package's [S3 storage tests](https://github.com/devfresher/express-file-wizardry/blob/f666d446ab868e3c158876f4e985f2b426930b10/test/docker/minio.test.mts) with `region: 'us-east-1'` and `forcePathStyle: true`. Conditional writes worked on that build, so it did not need `overwrite: true`. Other MinIO versions have not been tested.
+MinIO 2025.5.24, from Bitnami's legacy Docker image, passed the package's [S3 storage tests](https://github.com/devfresher/express-file-wizardry/blob/v3.1.0/test/docker/minio.test.mts) with `region: 'us-east-1'` and `forcePathStyle: true`. Conditional writes worked on that build, so it did not need `overwrite: true`. Other MinIO versions have not been tested.
 
 ## Behaviour
 

@@ -16,13 +16,14 @@ The maintainer's personal account of why the package was started has not been re
 
 ## Current offering
 
-The only released product is the npm package `express-file-wizardry`, version 3.0.0. It provides:
+The only released product is the npm package `express-file-wizardry`, version 3.1.0. It provides:
 
 - single, multiple and multi-field upload middleware
 - per-field rules for type, size and count
 - content-based file type detection
 - memory, disk, Amazon S3, Cloudinary, Azure Blob Storage and custom storage
 - typed file metadata, deletion and structured errors
+- optional cleanup of files after a rejected response
 
 See [Current Product Capabilities](CURRENT_PRODUCT_CAPABILITIES.md) for the verified details.
 
@@ -39,7 +40,7 @@ File Wizardry is currently Express-focused. Broader framework support is a long-
 
 | Version | Status | Install |
 |---|---|---|
-| 3.0.0 | Current stable release, published 28 December 2026 | `npm install express-file-wizardry` |
+| 3.1.0 | Current stable release, published 28 December 2026 | `npm install express-file-wizardry` |
 | 2.2.0 | Legacy. Security fixes until six months after 3.0.0 | `npm install express-file-wizardry@2` |
 | 1.x | Unsupported | Not recommended |
 
@@ -48,7 +49,7 @@ File Wizardry is currently Express-focused. Broader framework support is a long-
 - License: MIT
 - Source: <https://github.com/devfresher/express-file-wizardry>
 - npm: <https://www.npmjs.com/package/express-file-wizardry>
-- Website: <https://filewizardry.pages.dev>
+- Website: <https://filewizardry.pages.dev>. The package homepage points to it, and the README links to `/docs`, `/docs/getting-started` and `/docs/api-reference`
 - Built on Multer, which parses the multipart request
 
 Related: [Product Positioning](PRODUCT_POSITIONING.md) · [Target Audience](TARGET_AUDIENCE.md) · [Brand Foundation](BRAND_FOUNDATION.md)

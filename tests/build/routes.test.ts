@@ -48,6 +48,12 @@ describe('routes', () => {
     }
   });
 
+  it('lists the pinned release first in the changelog', () => {
+    const releases = [...byRoute.get('/changelog')!.body.matchAll(/<li id="(v[\d.]+)"/g)].map((m) => m[1]);
+    expect(releases[0]).toBe(`v${site.version}`);
+    expect(releases).toEqual([...releases].sort((a, b) => b.localeCompare(a, 'en', { numeric: true })));
+  });
+
   it('serves every navigation link', () => {
     for (const { href } of [...mainNav, ...footerNav.flatMap((g) => g.links)]) {
       if (href.startsWith('/')) expect(byRoute.has(href) || exists(href), href).toBe(true);

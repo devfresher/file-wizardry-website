@@ -78,7 +78,7 @@ A `single` rule accepts `accept`, `maxSize`, `optional`, `allowEmpty` and `key`.
 
 - A second file in the same field fails with `TOO_MANY_FILES`.
 - A file sent in any other field fails with `UNEXPECTED_FIELD`.
-- If your handler rejects the request, the file is already stored. Remove it with `await upload.remove(file)`.
+- If your handler rejects the request, the file is already stored. Remove it with `await upload.remove(file)`, or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 ## Next steps
 

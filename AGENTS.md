@@ -39,7 +39,7 @@ If instructions conflict, preserve explicitly approved product decisions and ask
 ## Rules
 
 1. Consult `CURRENT_PRODUCT_CAPABILITIES.md` before making any technical claim.
-2. Verify package APIs against the `v3.0.0` source of `express-file-wizardry`, or the tag currently pinned in `src/config/versions.ts`. Verify v2 content against `v2.2.0`.
+2. Verify package APIs against the `v3.1.0` source of `express-file-wizardry`, or the tag currently pinned in `src/config/versions.ts`. Verify v2 content against `v2.2.0`.
 3. Never invent product capabilities, options, integrations, benchmarks or security guarantees.
 4. Never introduce unapproved frameworks, libraries or integrations.
 5. Describe File Wizardry as Express-focused. Do not claim support for other frameworks.

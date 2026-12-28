@@ -22,13 +22,13 @@ test('sidebar, pagination and breadcrumbs navigate', async ({ page, isMobile }) 
 test('version switcher moves between v3 and v2', async ({ page, isMobile }) => {
   await page.goto('/docs/storage/s3');
   let sidebar = await openSidebar(page, isMobile);
-  await sidebar.locator('summary', { hasText: 'Documentation version: v3.0.0' }).click();
+  await sidebar.locator('summary', { hasText: 'Documentation version: v3.1.0' }).click();
   await sidebar.getByRole('link', { name: /v2\.2\.0/ }).click();
   await expect(page).toHaveURL('/docs/v2/storage');
   await expect(page.getByText('Legacy version')).toBeVisible();
   sidebar = await openSidebar(page, isMobile);
   await sidebar.locator('summary', { hasText: 'Documentation version: v2.2.0' }).click();
-  await sidebar.getByRole('link', { name: /v3\.0\.0/ }).click();
+  await sidebar.getByRole('link', { name: /v3\.1\.0/ }).click();
   await expect(page).toHaveURL('/docs/storage/memory');
 });
 

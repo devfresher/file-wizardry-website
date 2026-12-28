@@ -7,7 +7,7 @@ order: 3
 related: [/docs/guides/multiple-fields, /docs/guides/error-handling, /docs/guides/file-management]
 ---
 
-This example uses `fields` to give each upload field its own rule and reads the title from `req.body`. It also shows how to remove files that were already stored when your handler rejects the request, and how to turn an `UploadError` into a JSON response.
+This example uses `fields` to give each upload field its own rule and reads the title from `req.body`. It also shows how `cleanupRejected` removes stored files when your handler rejects the request, and how to turn an `UploadError` into a JSON response.
 
 ```ts title="article-form.ts" context=none
 // A form with a cover image, several attachments and text fields,
@@ -18,6 +18,7 @@ import { UploadError, createUploader, disk } from 'express-file-wizardry';
 const app = express();
 const upload = createUploader({
   storage: disk({ directory: 'private-uploads' }),
+  cleanupRejected: true,
 });
 const article = upload.fields({
   cover: { accept: 'image', maxSize: '5mb' },
@@ -33,11 +34,8 @@ app.post('/articles', article, async (req, res) => {
   const { cover, attachments } = article.get(req);
   const { title } = req.body as { title?: unknown };
   if (typeof title !== 'string' || title === '') {
-    // The files are already stored, so remove them if you turn the
-    // request down yourself.
-    await Promise.all(
-      [cover, ...attachments].map((file) => upload.remove(file)),
-    );
+    // cleanupRejected removes the stored files because this
+    // response is a 400.
     res.status(400).json({ error: 'A title is required.' });
     return;
   }

@@ -1,6 +1,6 @@
 ---
 title: From express-fileupload
-description: Move from express-fileupload 1.6.0 to File Wizardry 3.0.0, with an option mapping and the behaviour that changes.
+description: Move from express-fileupload 1.6.0 to File Wizardry 3.1.0, with an option mapping and the behaviour that changes.
 section: Migrate
 order: 5
 ---
@@ -123,7 +123,7 @@ Remove `app.use(fileUpload())` before adding File Wizardry. If it still runs fir
 - **Limits have defaults.** `maxSize` is `'10mb'` and `array` allows 10 files.
 - **Non-multipart requests fail** with `NOT_MULTIPART` unless every field is optional.
 - **Errors reach your error handler.** `abortOnLimit` used to respond directly. Now you receive an `UploadError` with `status` 413.
-- **Files are stored before your handler runs.** If your handler rejects the request, remove them with `upload.remove()`.
+- **Files are stored before your handler runs.** If your handler rejects the request, remove them with `upload.remove()` or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 - **Disk storage never overwrites.** `file.mv()` could replace an existing file.
 - **Text-field limits are fixed.** 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100.
 

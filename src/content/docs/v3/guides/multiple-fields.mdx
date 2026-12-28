@@ -64,7 +64,7 @@ Going over these fails with `TEXT_FIELD_LIMIT`.
 
 ## Reject a form in your handler
 
-By the time you can inspect `req.body`, the files are stored. Remove them if you turn the request down.
+By the time you can inspect `req.body`, the files are stored. Remove them if you turn the request down, or turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request).
 
 ```ts
 const post = upload.fields({
@@ -88,7 +88,7 @@ app.post('/posts', requireUser, post, async (req, res) => {
 
 ## Share route settings
 
-`maxTotalSize` and `storage` apply to the whole route. All fields use the same storage. To separate files by purpose, give each rule its own `key`:
+`maxTotalSize`, `storage` and `cleanupRejected` apply to the whole route. All fields use the same storage. To separate files by purpose, give each rule its own `key`:
 
 ```ts
 const profile = upload.fields(

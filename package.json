@@ -42,7 +42,7 @@
     "@types/node": "^22.20.8",
     "cloudinary": "^2.12.1",
     "express": "^5.3.0",
-    "express-file-wizardry": "3.0.0",
+    "express-file-wizardry": "3.1.0",
     "express-file-wizardry-v2": "npm:express-file-wizardry@2.2.0",
     "express-fileupload": "1.6.0",
     "express-rate-limit": "^8.7.6",

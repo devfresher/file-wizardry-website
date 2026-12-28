@@ -86,7 +86,7 @@ app.post('/expenses', requireUser, receipts, (req, res) => {
 
 The upload succeeds or fails as a whole. If one file is rejected, files already stored by that request are removed and your handler does not run.
 
-If your handler rejects the request afterwards, remove the files yourself:
+If your handler rejects the request afterwards, turn on [`cleanupRejected`](/docs/guides/file-management#clean-up-after-rejecting-a-request) or remove the files yourself:
 
 ```ts
 const batch = upload.array('batch', { accept: 'csv', maxFiles: 4 });

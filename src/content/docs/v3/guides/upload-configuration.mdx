@@ -36,8 +36,10 @@ export const gallery = upload.array(
 | `storage` | `StorageAdapter` | `memory()` | Where files are stored |
 | `key` | `KeyFn` | Random UUID plus the detected extension | Chooses the storage key for each file |
 | `onError` | `(error, req) => unknown` | None | Converts an `UploadError` into your own error |
+| `cleanupRejected` | `boolean` | `false` | Removes stored files when the response finishes with status 400 or higher |
+| `onCleanupError` | `(errors, req) => unknown` | None | Receives errors from that removal |
 
-Choose storage from [Memory](/docs/storage/memory), [Disk](/docs/storage/disk), [Amazon S3](/docs/storage/s3), [Cloudinary](/docs/storage/cloudinary), [Azure Blob Storage](/docs/storage/azure) or [Custom storage](/docs/storage/custom). [File management](/docs/guides/file-management) covers keys and removal, and [Error handling](/docs/guides/error-handling) covers `onError`.
+Choose storage from [Memory](/docs/storage/memory), [Disk](/docs/storage/disk), [Amazon S3](/docs/storage/s3), [Cloudinary](/docs/storage/cloudinary), [Azure Blob Storage](/docs/storage/azure) or [Custom storage](/docs/storage/custom). [File management](/docs/guides/file-management) covers keys, removal and `cleanupRejected`, and [Error handling](/docs/guides/error-handling) covers `onError`.
 
 ## Choose a method
 
@@ -70,6 +72,7 @@ Pass route options as the last argument of `single`, `array` or `fields`.
 |---|---|---|---|
 | `maxTotalSize` | `Size` | Sum of `maxSize × maxFiles` for every field, plus 1 MB | Largest size of the whole request |
 | `storage` | `StorageAdapter` | The uploader's storage | Storage for this route only |
+| `cleanupRejected` | `boolean` | The uploader's `cleanupRejected` | Overrides `cleanupRejected` for this route |
 
 For example, an `array` route with default limits allows 10 × 10 MB + 1 MB, which is 101 MB. Set `maxTotalSize` when that is more than you want.
 
@@ -87,6 +90,16 @@ app.post('/preview', requireUser, preview, (req, res) => {
 ```
 
 The result type follows the route's storage. To delete a file from a route with its own storage, pass the file object to `upload.remove(file)`.
+
+Set `cleanupRejected` on a route to turn cleanup after a rejected response on or off for that route only. Removal uses the route's storage. See [File management](/docs/guides/file-management#clean-up-after-rejecting-a-request) before you enable it.
+
+```ts
+const receipt = upload.single(
+  'receipt',
+  { accept: ['image', 'pdf'] },
+  { cleanupRejected: true },
+);
+```
 
 ## Write sizes
 

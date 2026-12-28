@@ -4,14 +4,14 @@ The package repository has no published roadmap. Everything after "Released" is 
 
 ## Released
 
-`express-file-wizardry` 3.0.0, as described in [Current Product Capabilities](CURRENT_PRODUCT_CAPABILITIES.md). Version 2.2.0 remains available with security fixes until six months after 3.0.0.
+`express-file-wizardry` 3.1.0, as described in [Current Product Capabilities](CURRENT_PRODUCT_CAPABILITIES.md). Version 2.2.0 remains available with security fixes until six months after 3.0.0.
 
 ## Near-term possibilities
 
-These follow from documented limitations of 3.0.0:
+These follow from documented limitations of 3.1.0:
 
-- Configurable text-field limits.
-- Per-file cloud `params`.
+- Configurable text-field limits, tracked in [issue #22](https://github.com/devfresher/express-file-wizardry/issues/22). Unreleased.
+- Per-file cloud `params`, tracked in [issue #22](https://github.com/devfresher/express-file-wizardry/issues/22). Unreleased.
 - Guidance or helpers for signed URLs.
 - Reproducible performance benchmarks.
 - GitHub release notes for each tag.

@@ -71,7 +71,7 @@ Whatever `store` returns is added to the file, alongside the [standard file meta
 
 - `store` must read the whole stream and resolve with an object that has a `key`.
 - If `store` rejects, the upload fails with `STORAGE_FAILED`, and your adapter must leave nothing behind.
-- `remove` is called to clean up files from a failed upload and when you call `upload.remove()`. It must succeed if the file is already gone.
+- `remove` is called to clean up files from a failed upload, after a rejected response when `cleanupRejected` is on, and when you call `upload.remove()`. It must succeed if the file is already gone.
 - A custom adapter works anywhere a built-in one does, including the `storage` route option.
 
 ## Next steps

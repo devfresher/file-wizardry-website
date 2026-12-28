@@ -14,9 +14,9 @@ export interface DocVersion {
 export const versions: readonly DocVersion[] = [
   {
     id: 'v3',
-    label: 'v3.0.0',
-    packageVersion: '3.0.0',
-    tag: 'v3.0.0',
+    label: 'v3.1.0',
+    packageVersion: '3.1.0',
+    tag: 'v3.1.0',
     base: '/docs',
     status: 'current',
     installedAs: 'express-file-wizardry',

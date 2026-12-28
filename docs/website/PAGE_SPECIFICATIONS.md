@@ -8,7 +8,7 @@ The navbar and footer use the shared `Logo` component. The document head uses `B
 
 Sections appear in this order.
 
-1. **Announcement bar:** v3.0.0 is available, linking to the announcement article.
+1. **Announcement bar:** the current major version is out, linking to the changelog entry for the latest release.
 2. **Hero:** headline "File uploads, without the complexity.", the approved supporting copy, Get Started and View on GitHub.
 3. **Installation command:** `npm install express-file-wizardry` with a copy button.
 4. **Code demonstration:** a complete upload route beside a pipeline view showing the file being received, checked and stored. A storage selector swaps in the matching code for each provider.
