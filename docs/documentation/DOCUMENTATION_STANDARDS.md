@@ -37,7 +37,7 @@ Option tables use the columns Option, Type, Default and Description.
 
 ## Links
 
-Internal links are root-relative and have no trailing slash. Links to the package source point to the pinned tag. Links to package documentation may point to a later commit that corrects it without changing behaviour.
+Internal links are root-relative and have no trailing slash. Links to the package source point to the pinned tag. Links to package documentation or tests may point to a later commit that corrects the documentation or records a check without changing behaviour.
 
 ## Review checklist
 

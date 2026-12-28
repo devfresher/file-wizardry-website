@@ -225,7 +225,16 @@ Types are bundled. `.get(req)` is typed from the rule and the storage adapter. M
 
 ## Requires maintainer confirmation
 
-- Whether any S3-compatible services have been verified beyond the local Docker test server. Until confirmed, describe them generically as services reachable through the S3 client's `endpoint`.
+S3-compatible services. The public site describes them generically: set `endpoint` on the `S3Client`, and set `overwrite: true` if the service does not support conditional writes. The only named service is MinIO, on the S3 storage page. Do not name RustFS, Cloudflare R2 or Backblaze B2 on public pages, the homepage, blog posts, comparisons or llms files.
+
+- **MinIO 2025.5.24:** passed the same local S3 storage checks as RustFS, the existing local S3 test server. The maintainer ran `npm run test:storage`, and 60 tests passed: 20 each for RustFS, MinIO and Azure against Azurite. The check was merged into the package's `main` branch in [pull request #25](https://github.com/devfresher/express-file-wizardry/pull/25).
+  - The checks covered adapter conformance, private objects, the detected `ContentType`, `Content-Disposition: attachment` for SVG and HTML, multipart uploads, refusing existing keys unless `overwrite: true`, keeping `params` such as `CacheControl`, cleanup after a rejected file, an oversized file and a client disconnect, and hiding a missing bucket's name from the client.
+  - The default conditional write, `IfNoneMatch: '*'`, worked on that build, so `overwrite: true` was not required.
+  - The client used `endpoint`, region `us-east-1` and `forcePathStyle: true`.
+  - Only Bitnami's legacy image was tested: `bitnamilegacy/minio@sha256:451fe6858cb770cc9d0e77ba811ce287420f781c7c1b806a386f6896471a349c`. The official `minio/minio` image and other MinIO versions were not.
+  - The S3 storage page names MinIO with these limits.
+- **Cloudflare R2 and Backblaze B2:** unverified. Do not say that either works, and do not add setup guides, endpoints, credential steps or compatibility tables for them. Name them only after the maintainer reports those manual checks.
+- **Amazon S3:** this check did not use a real AWS account.
 
 ## Legacy: v2.2.0
 

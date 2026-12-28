@@ -27,6 +27,7 @@ Planning and operations documentation for the File Wizardry website. These files
 - The docs include prompts and an agent skill for setting up and migrating to File Wizardry.
 - The package README will link to `/docs`, `/docs/getting-started` and `/docs/api-reference` once the site is live. Keep these routes stable.
 - The site launches on the free Cloudflare Pages address `filewizardry.pages.dev`. A custom domain can follow later.
+- The S3 storage page names the MinIO 2025.5.24 check with its limits.
 
 ## Open decisions
 
@@ -34,5 +35,5 @@ Planning and operations documentation for the File Wizardry website. These files
 2. The maintainer's account of the project's origin and the reasons for the rewrite.
 3. Which roadmap items, if any, to pursue.
 4. Whether to add analytics.
-5. Whether any S3-compatible services have been verified.
+5. Whether Cloudflare R2 and Backblaze B2 work with the S3 adapter. Both remain unverified and stay off the public site until the maintainer reports those checks. See [Current Product Capabilities](product/CURRENT_PRODUCT_CAPABILITIES.md#requires-maintainer-confirmation).
 6. Whether to enable GitHub Discussions, which the package's contributing guide links to but which are currently disabled.
