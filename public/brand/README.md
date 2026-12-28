@@ -13,7 +13,7 @@
 | `logo-icon-light.svg` | Icon only, for light backgrounds |
 | `logo-mono-white.svg` | Single-colour white logo for coloured or dark backgrounds |
 | `logo-mono-dark.svg` | Single-colour ink logo for light backgrounds and print |
-| `favicon.svg` | Compact favicon on an ink tile |
+| `favicon.svg` | White monochrome icon on a primary violet tile |
 
 All logo files except the favicon have transparent backgrounds. Text is converted to outlines.
 
@@ -38,7 +38,7 @@ All logo files except the favicon have transparent backgrounds. Text is converte
 | `favicons/icon-192.png` | 192 × 192 |
 | `favicons/icon-512.png` | 512 × 512 |
 
-Use `favicon.svg` as the main favicon and the PNGs as fallbacks. `src/components/brand/BrandHead.astro` adds all of them to a page head.
+Use `favicon.svg` as the main favicon and the PNGs as fallbacks. `apple-touch-icon.png` fills the whole square because iOS rounds its corners. `src/components/brand/BrandHead.astro` adds all of them to a page head.
 
 ## Social images
 

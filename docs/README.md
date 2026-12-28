@@ -28,6 +28,7 @@ Planning and operations documentation for the File Wizardry website. These files
 - The package homepage points to `https://filewizardry.pages.dev`, and its README links to `/docs`, `/docs/getting-started` and `/docs/api-reference`. Keep these routes stable.
 - The site launches on the free Cloudflare Pages address `filewizardry.pages.dev`. A custom domain can follow later.
 - The S3 storage page names the MinIO 2025.5.24 check with its limits.
+- The favicon uses the white monochrome icon on a primary violet tile.
 
 ## Open decisions
 
