@@ -1,0 +1,34 @@
+---
+import AnnouncementBar from '../components/home/AnnouncementBar.astro';
+import Benefits from '../components/home/Benefits.astro';
+import Community from '../components/home/Community.astro';
+import Comparison from '../components/home/Comparison.astro';
+import Demo from '../components/home/Demo.astro';
+import DeveloperExperience from '../components/home/DeveloperExperience.astro';
+import DocsLinks from '../components/home/DocsLinks.astro';
+import FinalCta from '../components/home/FinalCta.astro';
+import Hero from '../components/home/Hero.astro';
+import HowItWorks from '../components/home/HowItWorks.astro';
+import Problem from '../components/home/Problem.astro';
+import StorageProviders from '../components/home/StorageProviders.astro';
+import JsonLd from '../components/seo/JsonLd.astro';
+import { site } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { softwareSchema } from '../lib/seo';
+---
+
+<BaseLayout title={`${site.name}: TypeScript file uploads for Express.js`} description={site.description}>
+  <JsonLd slot="head" data={softwareSchema()} />
+  <AnnouncementBar slot="banner" />
+  <Hero />
+  <Demo />
+  <Problem />
+  <Benefits />
+  <StorageProviders />
+  <HowItWorks />
+  <DeveloperExperience />
+  <Comparison />
+  <Community />
+  <DocsLinks />
+  <FinalCta />
+</BaseLayout>

@@ -1,0 +1,50 @@
+---
+title: multer-storage-cloudinary
+description: How the multer-storage-cloudinary 4.0.0 storage engine compares with the File Wizardry 3.0.0 Cloudinary adapter.
+section: Compare
+order: 4
+---
+
+multer-storage-cloudinary is a Cloudinary storage engine for Multer, written in TypeScript. Version 4.0.0 was released in May 2020. File Wizardry's [Cloudinary adapter](/docs/storage/cloudinary) is used with its own upload middleware.
+
+## At a glance
+
+| Area | multer-storage-cloudinary 4.0.0 | File Wizardry 3.0.0 Cloudinary adapter |
+|---|---|---|
+| Upload handling | Provided by Multer | Provided by File Wizardry |
+| Cloudinary SDK | Peer range `^1.21.0` | Peer range `^2.7.0` |
+| Parameters | Any upload parameter, static or computed per file | Static `params`; identity and access parameters are reserved |
+| Resource type | Cloudinary default unless set | Chosen from the detected type |
+| Returned data | `path` (URL), `filename` (public ID), `size` | `key`, `publicId`, `resourceType`, `url` |
+| Cleanup | Destroys by public ID with Cloudinary's default resource type | Destroys using the resource type and delivery type in the key |
+| TypeScript | Bundled | Bundled |
+
+## The Cloudinary adapter
+
+```ts title="storage.ts"
+import { v2 as client } from 'cloudinary';
+import { createUploader } from 'express-file-wizardry';
+import { cloudinary } from 'express-file-wizardry/cloudinary';
+
+const upload = createUploader({
+  storage: cloudinary({ client, params: { folder: 'avatars' } }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+```
+
+## Choose multer-storage-cloudinary when
+
+- your project uses Cloudinary SDK v1
+- you compute upload parameters for each file
+- you need to set `resource_type` or `type` yourself
+
+## Choose File Wizardry when
+
+- you use Cloudinary SDK v2
+- one route accepts a mix of images, video and documents
+- you want cleanup to use the resource type each file was stored with
+
+## Next steps
+
+- [Migrate from multer-storage-cloudinary](/docs/migrate/multer-storage-cloudinary)
+- [Multer-Storage-Cloudinary vs File Wizardry](/blog/multer-storage-cloudinary-vs-file-wizardry) for the same route built with both

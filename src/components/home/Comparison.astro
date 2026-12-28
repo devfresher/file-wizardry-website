@@ -1,0 +1,49 @@
+---
+import Button from '../ui/Button.astro';
+import Section from '../ui/Section.astro';
+
+const rows = [
+  ['File type checks', 'Your own fileFilter callback', 'Content detection with a required accept rule'],
+  ['Size limits', 'Configurable, unlimited by default', '10 MB per file by default'],
+  ['Storage', 'Memory, disk and third-party engines', 'Memory, disk, S3, Cloudinary, Azure and custom'],
+  ['Errors', 'MulterError with a code', 'UploadError with an HTTP status'],
+  ['TypeScript', '@types/multer', 'Bundled, inferred types'],
+];
+---
+
+<Section
+  id="comparison"
+  eyebrow="Comparison"
+  title="Built on Multer, with more included."
+  intro="File Wizardry uses Multer to parse requests and adds validation, default limits and a shared storage interface on top."
+  class="pt-0 md:pt-0"
+>
+  <div class="overflow-hidden rounded-xl border border-line">
+    <table role="table" class="w-full text-left text-sm max-sm:block">
+      <thead role="rowgroup" class="bg-surface max-sm:sr-only">
+        <tr role="row">
+          <th role="columnheader" scope="col" class="px-5 py-3 font-medium text-muted"><span class="sr-only">Area</span></th>
+          <th role="columnheader" scope="col" class="px-5 py-3 font-medium text-muted">Multer 2.5</th>
+          <th role="columnheader" scope="col" class="px-5 py-3 font-medium text-fg">File Wizardry 3.0</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup" class="max-sm:block">
+        {
+          rows.map(([area, multer, ours]) => (
+            <tr role="row" class="border-t border-line max-sm:grid max-sm:gap-2 max-sm:p-4 max-sm:first:border-t-0">
+              <th role="rowheader" scope="row" class="font-medium sm:px-5 sm:py-3.5">{area}</th>
+              <td role="cell" class="text-muted sm:px-5 sm:py-3.5"><span class="block font-mono text-xs sm:hidden" aria-hidden="true">Multer 2.5</span>{multer}</td>
+              <td role="cell" class="sm:px-5 sm:py-3.5"><span class="block font-mono text-xs text-accent sm:hidden" aria-hidden="true">File Wizardry 3.0</span>{ours}</td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+  <div class="mt-6 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+    <p class="max-w-2xl text-sm text-muted">
+      Multer is still a good fit if you need older Node.js versions, per-request limits or a specific Multer storage engine.
+    </p>
+    <Button href="/docs/compare" variant="secondary" trailingIcon="arrow">See all comparisons</Button>
+  </div>
+</Section>

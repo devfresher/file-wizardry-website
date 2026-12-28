@@ -1,0 +1,142 @@
+---
+title: From Multer
+description: Move a Multer 2.5.0 upload route to File Wizardry 3.0.0, with an option mapping and the behaviour that changes.
+section: Migrate
+order: 2
+---
+
+File Wizardry keeps Multer's `single`, `array` and `fields` names. The main change is that each field gets a rule, and you read the result with `.get(req)`. You need Node.js 22 or later.
+
+Using a coding agent? [Copy the migration prompt](/docs/ai-agents?task=multer) for this move.
+
+```sh
+npm install express-file-wizardry
+```
+
+## Before: Multer
+
+```ts check=other library="multer 2.5.0 example" title="before.ts"
+import express from 'express';
+import multer from 'multer';
+
+const app = express();
+const upload = multer({
+  dest: 'private-uploads',
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype === 'image/png') return cb(null, true);
+    cb(new Error('Only PNG files are allowed'));
+  },
+});
+
+app.post('/avatar', upload.single('avatar'), (req, res) => {
+  if (!req.file) {
+    res.status(400).json({ error: 'A file is required' });
+    return;
+  }
+  res.json({ name: req.file.filename, size: req.file.size });
+});
+
+app.listen(3000);
+```
+
+## After: File Wizardry
+
+```ts title="after.ts"
+import express, { type RequestHandler } from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+// Replace with your own authentication.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', {
+  accept: 'image/png',
+  maxSize: '5mb',
+});
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.json({ key: file.key, size: file.size });
+});
+
+app.listen(3000);
+```
+
+## Option mapping
+
+| Multer | File Wizardry |
+|---|---|
+| `multer(options)` | `createUploader(options)` |
+| `dest` | `disk({ directory })` |
+| `multer.diskStorage({ destination })` | `disk({ directory })` |
+| `multer.diskStorage({ filename })` | `key` on the uploader or the rule |
+| `multer.memoryStorage()` | `memory()`, the default |
+| Custom storage engine | A [`StorageAdapter`](/docs/storage/custom) |
+| `fileFilter` | `accept` on the rule |
+| `limits.fileSize` | `maxSize` on the rule |
+| `maxCount` | `maxFiles` on the rule |
+| `limits.files` | `maxFiles` on each rule. There is no separate per-request count |
+| `limits.fields`, `fieldSize`, `fieldNameSize`, `fieldNestingDepth`, `fieldArrayIndexLimit` | Fixed text-field limits |
+| `limits.parts` | No equivalent |
+| `limits.headerPairs` | Fixed at 50 |
+| `limits` as a function | No equivalent |
+| `defParamCharset` | Always UTF-8 |
+| `defCharset`, `preservePath`, `highWaterMark`, `fileHwm`, `streamHandler`, `flush` | No equivalent |
+| `.single(field)` | `upload.single(field, rule)` |
+| `.array(field, maxCount)` | `upload.array(field, { accept, maxFiles })` |
+| `.fields([{ name, maxCount }])` | `upload.fields({ [name]: rule })` |
+| `.none()`, `.any()` | No equivalent |
+| `req.file`, `req.files` | `.get(req)` |
+
+## File properties
+
+| Multer | File Wizardry |
+|---|---|
+| `fieldname`, `originalname`, `size` | Unchanged |
+| `mimetype` | `clientMimetype`. `mimetype` is now the detected type |
+| `filename` | `key` |
+| `path`, `buffer` | Unchanged. `path` is always absolute |
+| `encoding`, `destination` | Not provided |
+
+## Errors
+
+| `MulterError` `code` | `UploadError` `errorCode` |
+|---|---|
+| `LIMIT_FILE_SIZE` | `FILE_TOO_LARGE` (413) |
+| `LIMIT_FILE_COUNT` | `TOO_MANY_FILES` (400) |
+| `LIMIT_UNEXPECTED_FILE` | `UNEXPECTED_FIELD` (400), or `TOO_MANY_FILES` (400) when a known field has too many files |
+| `LIMIT_FIELD_COUNT`, `LIMIT_FIELD_VALUE`, `LIMIT_FIELD_KEY`, `LIMIT_FIELD_NESTING`, `LIMIT_FIELD_ARRAY_INDEX` | `TEXT_FIELD_LIMIT` (400) |
+
+`UploadError` has no `code` property. Update handlers that read `err.code`. See [Error handling](/docs/guides/error-handling).
+
+## Behaviour changes
+
+- **Files are required.** A missing file fails with `FILE_REQUIRED`. Set `optional: true` to keep Multer's behaviour.
+- **Empty files are rejected.** Set `allowEmpty: true` to accept 0-byte files.
+- **Limits have defaults.** `maxSize` is `'10mb'` and `array` allows 10 files. There is no unlimited value.
+- **Non-multipart requests fail.** Multer skips them. File Wizardry returns `NOT_MULTIPART` unless every field is optional.
+- **Rejected types fail the request.** There is no silent skip like `cb(null, false)`.
+- **Content is checked.** A PNG labelled as a PDF is accepted as a PNG if you allow images.
+- **`fields` results are shaped by the rule.** A rule without `maxFiles` returns one file. A rule with `maxFiles` returns an array.
+- **Disk storage never overwrites.** An existing key fails the upload. Default names include the detected extension.
+- **Memory storage has a ceiling.** Rules above 50 MB are refused unless you raise `memory({ maxFileSize })`.
+- **Text-field limits are fixed.** 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100.
+- **The body must be unread.** Earlier middleware that reads the body causes `MALFORMED_BODY`.
+
+`req.file` and `req.files` are still filled in the Multer shape, but each object is a File Wizardry file. Code that reads `req.file.filename` or `req.file.destination` gets `undefined`, even when `@types/multer` is still installed and TypeScript accepts it.
+
+## Next steps
+
+- [Upload configuration](/docs/guides/upload-configuration)
+- [File validation](/docs/guides/file-validation)
+- [Multer comparison](/docs/compare/multer)

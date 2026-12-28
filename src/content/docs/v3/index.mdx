@@ -1,0 +1,66 @@
+---
+title: Introduction
+description: File Wizardry is an open-source toolkit for receiving, validating and storing file uploads in Express.js applications.
+section: Getting started
+order: 1
+---
+
+File Wizardry is the npm package `express-file-wizardry`. It gives you Express middleware that parses `multipart/form-data` requests, checks each file against rules you define and stores it where you choose. It is built on Multer and adds content checks, default limits and a shared storage interface.
+
+## A short example
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.status(201).json({ key: file.key, type: file.mimetype });
+});
+
+app.listen(3000);
+```
+
+This route accepts one image of up to 5 MB in the `avatar` field. The handler runs only after the file has been checked and stored. If the upload fails, the error goes to your Express error handler.
+
+## What it does
+
+- **Receives uploads** for [one file](/docs/guides/single-uploads), [several files in one field](/docs/guides/multiple-uploads) or [several fields](/docs/guides/multiple-fields).
+- **Checks file content** by inspecting the first 4,100 bytes before storage, and reports how each type was established. See [File validation](/docs/guides/file-validation).
+- **Applies limits by default.** Each file is limited to 10 MB and each `array` field to 10 files unless you change them.
+- **Stores files** in [memory](/docs/storage/memory), on [disk](/docs/storage/disk), in [Amazon S3](/docs/storage/s3), [Cloudinary](/docs/storage/cloudinary), [Azure Blob Storage](/docs/storage/azure) or your [own adapter](/docs/storage/custom).
+- **Reports failures** as an `UploadError` with an HTTP status and a stable code. See [Error handling](/docs/guides/error-handling).
+- **Cleans up** files already stored by a request when that upload fails or the client disconnects during it.
+- **Infers TypeScript types** for the result of `.get(req)` from your rule and storage.
+
+## What it does not do
+
+File Wizardry runs inside your Express server. Your application remains responsible for:
+
+- authentication, authorisation, rate limiting and CSRF protection
+- malware scanning, because a file in an accepted format can still contain harmful content
+- per-user storage quotas, because limits apply to a single request
+- removing files when your own handler rejects a request after the upload
+
+It also does not provide progress events, checksums, resumable or direct-to-cloud uploads, image processing or signed URLs. It supports Express 4 and 5 only.
+
+Read [Security](/docs/security) before you accept uploads in production.
+
+## Where to go next
+
+- [Getting started](/docs/getting-started) to install the package and send your first upload.
+- [Upload configuration](/docs/guides/upload-configuration) to learn how uploaders, rules and route options fit together.
+- [File metadata](/docs/guides/file-metadata) to see what you get back for each stored file.
+- [API reference](/docs/api-reference) for the full list of options and methods.
+- [Examples](/examples) for complete routes.
+- [From v2](/docs/migration-v3) or [From Multer](/docs/migrate/multer) if you are moving an existing app.
+
+## About the code examples
+
+These docs cover version 3.0.0. Short fragments assume that `app` is your Express application, `upload` is an uploader created with disk storage, and `requireUser` is your own authentication middleware.

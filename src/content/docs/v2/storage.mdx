@@ -1,0 +1,82 @@
+---
+title: Storage
+description: Store uploads in memory, on disk, in Amazon S3 or in Cloudinary with version 2.
+section: Legacy
+order: 3
+---
+
+Pass the storage type and its options to the `FileWizardry` constructor, or change them later with `setStorageType()`. Existing routes use the current storage on their next request.
+
+```ts
+import { FileWizardry } from 'express-file-wizardry';
+
+const fileWizardry = new FileWizardry('disk', {
+  destination: 'private-uploads',
+});
+```
+
+## Memory
+
+`'memory'` is the default. The file content is in `req.file.buffer`. Set `maxSize`, because every file is held in memory.
+
+## Disk
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `destination` | `string` or a Multer destination function | `'uploads'` | Folder to store files in |
+
+A string `destination` is created if it is missing. A function must return a folder that already exists. A `filename` option is ignored: each file is named with a timestamp, a random part and the original name. The stored file has `destination`, `filename` and `path`.
+
+## Amazon S3
+
+```ts
+fileWizardry.setStorageType('amazons3', {
+  region: 'eu-west-1',
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  bucket: 'my-uploads',
+  acl: 'private',
+});
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `bucket` | `string` | Required | Bucket name |
+| `acl` | `ObjectCannedACL` | `'public-read'` | Canned ACL for uploaded objects |
+| `accessKeyId` | `string` | SDK default credentials | Access key. Pass it together with `secretAccessKey` |
+| `secretAccessKey` | `string` | SDK default credentials | Secret key |
+| `sessionToken` | `string` | None | Session token for temporary credentials |
+
+Other AWS SDK v3 `S3ClientConfig` options, such as `region` and `endpoint`, are passed to the client. An `endpoint` without a protocol gets `https://`. The deprecated `s3ForcePathStyle` maps to `forcePathStyle`, and `signatureVersion` is ignored.
+
+<Callout type="warning">
+
+The default ACL makes every file public. Set `acl: 'private'`, or `bucket-owner-full-control` for buckets with ACLs disabled.
+
+</Callout>
+
+The stored file has `bucket`, `key`, `location` and `etag`. In TypeScript, install `@types/multer-s3` and cast to `Express.MulterS3.File` to read them.
+
+## Cloudinary
+
+```ts
+fileWizardry.setStorageType('cloudinary', {
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  folder: 'avatars',
+});
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `cloud_name` | `string` | Cloudinary SDK default | Cloudinary cloud name |
+| `api_key` | `string` | Cloudinary SDK default | API key |
+| `api_secret` | `string` | Cloudinary SDK default | API secret |
+| `folder` | `string` | None | Folder for uploaded files |
+
+Options are sent with each request and leave your app's own Cloudinary configuration unchanged. No resource type is set, so Cloudinary treats uploads as images. The stored file has the secure URL in `path` and the public ID in `filename`.
+
+## Next steps
+
+- [API reference](/docs/v2/api-reference) for the full method list.

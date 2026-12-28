@@ -1,0 +1,69 @@
+---
+import { logoPaths } from './logo-paths';
+
+interface Props {
+  /** `full` shows the icon and wordmark, `icon` the icon alone, `tagline` adds the tagline. */
+  variant?: 'full' | 'icon' | 'tagline';
+  /** Rendered height in pixels. Width follows the logo's proportions. */
+  height?: number;
+  class?: string;
+}
+
+const { variant = 'full', height = 32, class: className } = Astro.props;
+const { mark, wordmark, withTagline } = logoPaths;
+const words = variant === 'tagline' ? withTagline : wordmark;
+const width = variant === 'icon' ? mark.width : words.width;
+const id = `fw-logo-${Math.random().toString(36).slice(2, 8)}`;
+const label = variant === 'tagline' ? 'File Wizardry. File uploads, without the complexity.' : 'File Wizardry';
+const directions: Record<string, [number, number, number, number]> = {
+  r1: [0, 1, 1, 0],
+  r2: [0, 1, 1, 0],
+  f1: [0, 0, 1, 1],
+  f2: [0, 0, 1, 1],
+  t: [0, 0, 1, 1],
+};
+---
+
+<svg
+  class:list={['fw-logo', className]}
+  viewBox={`0 0 ${width} ${mark.height}`}
+  width={Math.round((width / mark.height) * height)}
+  height={height}
+  role="img"
+  aria-label={label}
+>
+  <defs>
+    {
+      mark.layers.map(([key]) => {
+        const [x1, y1, x2, y2] = directions[key];
+        return (
+          <linearGradient id={`${id}-${key}`} x1={x1} y1={y1} x2={x2} y2={y2}>
+            <stop offset="0" style={`stop-color: var(--logo-${key}-from)`} />
+            <stop offset="1" style={`stop-color: var(--logo-${key}-to)`} />
+          </linearGradient>
+        );
+      })
+    }
+  </defs>
+  <g transform={mark.transform}>
+    {mark.layers.map(([key, d]) => <path d={d} fill={`url(#${id}-${key})`} />)}
+  </g>
+  {
+    variant !== 'icon' && (
+      <g class="fw-logo__words">
+        <path d={words.file} fill="var(--logo-file)" />
+        <path d={words.wizardry} fill="var(--logo-wizardry)" />
+        {variant === 'tagline' && <path d={withTagline.tagline} fill="var(--logo-tagline)" />}
+      </g>
+    )
+  }
+</svg>
+
+<style>
+  .fw-logo {
+    display: block;
+    min-width: 0;
+    max-width: 100%;
+    height: auto;
+  }
+</style>

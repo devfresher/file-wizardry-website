@@ -1,0 +1,115 @@
+---
+title: File metadata
+description: Learn which properties each uploaded file has, which ones come from the client and what each storage adds.
+section: Core concepts
+order: 6
+---
+
+Every stored file is an `UploadedFile`. Read it with `.get(req)` on the upload middleware.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+
+const attachment = upload.single('attachment', { accept: 'document' });
+
+app.post('/attachments', attachment, (req, res) => {
+  const file = attachment.get(req);
+  res.status(201).json({
+    key: file.key,
+    size: file.size,
+    mimetype: file.mimetype,
+    extension: file.extension,
+    verification: file.verification,
+  });
+});
+
+app.listen(3000);
+```
+
+## Properties on every file
+
+| Property | Type | Meaning |
+|---|---|---|
+| `key` | `string` | Identifies the file in its storage |
+| `size` | `number` | Bytes received |
+| `mimetype` | `string` | Type established by File Wizardry |
+| `extension` | `string` | Extension for that type, with the dot, or empty if unknown |
+| `verification` | `Verification` | How the type was established |
+| `fieldname` | `string` | Form field the file was sent in |
+| `originalname` | `string` | File name sent by the client. Untrusted |
+| `clientMimetype` | `string` | MIME type sent by the client. Untrusted |
+
+## What to keep
+
+Save `key` in your database. You need it to find or [delete](/docs/guides/file-management) the file later. `mimetype`, `size` and `verification` are also useful to store alongside it.
+
+`extension` comes from the detected type, so a file sent as `photo.jpeg` is reported with `.jpg`. Read `mimetype` together with `verification`, described in [File validation](/docs/guides/file-validation).
+
+## Client-supplied values
+
+`originalname` and `clientMimetype` are whatever the client sent. File names are decoded as UTF-8.
+
+<Callout type="warning">
+
+Escape `originalname` before showing it in HTML or writing it to logs. Do not build file paths or commands from it.
+
+</Callout>
+
+## Properties added by storage
+
+| Storage | Added properties |
+|---|---|
+| [Memory](/docs/storage/memory) | `buffer` |
+| [Disk](/docs/storage/disk) | `path`, an absolute path |
+| [Amazon S3](/docs/storage/s3) | `bucket`, and `etag` when returned |
+| [Cloudinary](/docs/storage/cloudinary) | `publicId`, `resourceType`, and `url` when access is public |
+| [Azure Blob Storage](/docs/storage/azure) | `container`, and `etag` when returned |
+| [Custom storage](/docs/storage/custom) | Whatever `store` returns |
+
+S3 and Azure do not return a URL. Avoid sending the whole file object to clients, because it can expose internal details such as `path`.
+
+## Type your own functions
+
+Import `UploadedFile` and pass the storage adapter type to keep its properties.
+
+```ts
+type DiskFile = UploadedFile<ReturnType<typeof disk>>;
+
+const toRecord = (file: DiskFile) => ({
+  key: file.key,
+  path: file.path,
+  size: file.size,
+});
+
+const logo = upload.single('logo', { accept: 'image' });
+
+app.post('/logo', requireUser, logo, (req, res) => {
+  const record = toRecord(logo.get(req));
+  res.json({ key: record.key, size: record.size });
+});
+```
+
+## Metadata in a key function
+
+A `key` function receives `file` before the whole file has arrived. It has `fieldname`, `originalname`, `mimetype`, `clientMimetype`, `extension` and `verification`, but no `size` or `key`.
+
+## Multer-style properties
+
+`req.file` and `req.files` are also filled in the shape Multer uses, and are typed without `@types/multer`:
+
+- `single` sets `req.file` when a file was received.
+- `array` sets `req.files` to an array.
+- `fields` sets `req.files` to an object with an array for each field that received files.
+
+Each entry is the same File Wizardry file, so Multer's `filename`, `destination` and `encoding` are absent. If your project also loads `@types/multer`, TypeScript still lists those three properties even though they are `undefined` at runtime. Prefer `.get(req)`, whose type reflects your rule and storage. Text fields are in `req.body`.
+
+## Next steps
+
+- [Error handling](/docs/guides/error-handling)
+- [Types and interfaces](/docs/api-reference/types)

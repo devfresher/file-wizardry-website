@@ -1,0 +1,61 @@
+---
+import PostMeta from '../../components/ui/PostMeta.astro';
+import PageHeader from '../../components/layout/PageHeader.astro';
+import { blogCategories } from '../../config/blog';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getPosts } from '../../lib/content';
+
+const posts = await getPosts();
+const categories = blogCategories.filter((category) => posts.some((post) => post.data.category === category));
+---
+
+<BaseLayout title="Blog" description="Release notes, comparisons and guides about file uploads in Express.js.">
+  <PageHeader eyebrow="Blog" title="Notes on file uploads." intro="Releases, comparisons and practical guides for handling uploads in Express.js." />
+  <div class="container-page py-10 md:py-14">
+    <div role="group" aria-label="Filter by category" class="mb-8 flex flex-wrap gap-2" data-filters hidden>
+      {
+        ['All', ...categories].map((category, index) => (
+          <button
+            type="button"
+            data-filter={category}
+            aria-pressed={index === 0 ? 'true' : 'false'}
+            class="rounded-md border border-line px-3 py-1.5 text-sm text-muted transition-colors hover:text-fg aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-on-accent-soft"
+          >
+            {category}
+          </button>
+        ))
+      }
+    </div>
+    <ul class="grid gap-4 md:grid-cols-2">
+      {
+        posts.map((post) => (
+          <li data-category={post.data.category}>
+            <article class="relative flex h-full flex-col gap-3 rounded-xl border border-line bg-surface p-6 transition-colors hover:border-accent">
+              <PostMeta post={post} />
+              <h2 class="text-xl leading-snug">
+                <a href={`/blog/${post.id}`} class="after:absolute after:inset-0 after:rounded-xl">{post.data.title}</a>
+              </h2>
+              <p class="text-muted">{post.data.description}</p>
+            </article>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</BaseLayout>
+
+<script>
+  const filters = document.querySelector<HTMLElement>('[data-filters]');
+  if (filters) {
+    filters.hidden = false;
+    const buttons = [...filters.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+    const posts = [...document.querySelectorAll<HTMLElement>('[data-category]')];
+    buttons.forEach((button) =>
+      button.addEventListener('click', () => {
+        const choice = button.dataset.filter;
+        buttons.forEach((other) => other.setAttribute('aria-pressed', String(other === button)));
+        posts.forEach((post) => (post.hidden = choice !== 'All' && post.dataset.category !== choice));
+      }),
+    );
+  }
+</script>

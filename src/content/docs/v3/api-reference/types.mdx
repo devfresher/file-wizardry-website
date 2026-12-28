@@ -1,0 +1,411 @@
+---
+title: Types and interfaces
+description: The TypeScript types exported by express-file-wizardry 3.0.0 and its subpaths.
+section: Reference
+order: 2
+---
+
+Types ship with the package and need TypeScript 5.0 or later. Most of the time you can rely on inference from your rules and storage. Import a type when you want to name a rule, a file or an adapter elsewhere in your code.
+
+```ts
+import {
+  createUploader,
+  disk,
+  type FileRule,
+  type UploadedFile,
+} from 'express-file-wizardry';
+
+const storage = disk({ directory: 'private-uploads' });
+const upload = createUploader({ storage });
+
+const imageRule = { accept: 'image', maxSize: '5mb' } satisfies FileRule;
+const avatar = upload.single('avatar', imageRule);
+
+const describe = (file: UploadedFile<typeof storage>) =>
+  `${file.path} (${file.size} bytes)`;
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  res.send(describe(avatar.get(req)));
+});
+```
+
+The listings below reproduce the declarations from the [v3.0.0 source](https://github.com/devfresher/express-file-wizardry/blob/v3.0.0/src/index.ts). Import these types from the package in your own code. Defaults and behaviour are in the [API reference](/docs/api-reference).
+
+## Uploader
+
+```ts check=types
+interface UploaderOptions<S extends StorageAdapter = StorageAdapter> {
+  storage?: S;
+  key?: KeyFn;
+  onError?: (error: UploadError, req: Request) => unknown;
+}
+
+interface RouteOptions<S extends StorageAdapter = StorageAdapter> {
+  maxTotalSize?: Size;
+  storage?: S;
+}
+
+interface UploadMiddleware<Files> {
+  (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: (error?: unknown) => void,
+  ): void;
+  get(req: IncomingMessage): Files;
+}
+```
+
+`createUploader` has two overloads. Without `storage`, the uploader is typed for memory storage.
+
+```ts check=types
+declare function createUploader(
+  options?: UploaderOptions & { storage?: undefined },
+): Uploader<StorageAdapter<{ buffer: Buffer }>>;
+declare function createUploader<S extends StorageAdapter>(
+  options: UploaderOptions<S> & { storage: S },
+): Uploader<S>;
+```
+
+### `Uploader`
+
+`Exact`, `MaybeMissing`, `SingleResult` and `FieldResult` are internal helpers. They are shown so the method signatures can be read, and they are not exported.
+
+```ts check=types
+type Exact<R, Allowed> = R & Record<Exclude<keyof R, keyof Allowed>, never>;
+type MaybeMissing<R> = 'optional' extends keyof R
+  ? R['optional'] extends false
+    ? never
+    : undefined
+  : never;
+type SingleResult<R, S> = UploadedFile<S> | MaybeMissing<R>;
+type FieldResult<R, S> = 'maxFiles' extends keyof R
+  ? UploadedFile<S>[] | (undefined extends R['maxFiles']
+      ? SingleResult<R, S>
+      : never)
+  : SingleResult<R, S>;
+
+interface Uploader<S extends StorageAdapter> {
+  single<const R extends FileRule, T extends StorageAdapter = S>(
+    field: string,
+    rule: Exact<R, FileRule>,
+    options?: RouteOptions<T>,
+  ): UploadMiddleware<SingleResult<R, T>>;
+  array<T extends StorageAdapter = S>(
+    field: string,
+    rule: ArrayRule,
+    options?: RouteOptions<T>,
+  ): UploadMiddleware<UploadedFile<T>[]>;
+  fields<
+    const R extends Readonly<Record<string, ArrayRule>>,
+    T extends StorageAdapter = S,
+  >(
+    rules: { readonly [F in keyof R]: Exact<R[F], ArrayRule> },
+    options?: RouteOptions<T>,
+  ): UploadMiddleware<{ -readonly [F in keyof R]: FieldResult<R[F], T> }>;
+  remove(file: { key: string } | string): Promise<void>;
+}
+```
+
+`Exact` makes a misspelt option on a `single` or `fields` rule a compile error. If a rule variable is typed as `FileRule`, its `optional` property is `boolean | undefined`, so the result of `get(req)` includes `undefined`. Write the rule inline or check it with `satisfies FileRule` to keep the narrower type.
+
+## Rules
+
+```ts check=types
+type Size = number | `${number}${'b' | 'kb' | 'mb' | 'gb'}`;
+
+interface FileMeta {
+  fieldname: string;
+  originalname: string;
+  mimetype: string;
+  clientMimetype: string;
+  extension: string;
+  verification: Verification;
+}
+
+type KeyFn = (context: {
+  req: Request;
+  file: FileMeta;
+  id: string;
+}) => string | Promise<string>;
+
+interface FileRule {
+  accept: Accept;
+  maxSize?: Size;
+  optional?: boolean;
+  allowEmpty?: boolean;
+  key?: KeyFn;
+}
+
+interface ArrayRule extends FileRule {
+  maxFiles?: number;
+}
+```
+
+## File types
+
+```ts check=types
+type Preset =
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'document'
+  | 'spreadsheet'
+  | 'archive'
+  | 'csv'
+  | 'pdf';
+
+interface FileType {
+  readonly name: string;
+  readonly mime: string;
+  readonly extensions: readonly string[];
+  readonly aliases?: readonly string[];
+  readonly matches?: (head: Buffer) => boolean;
+}
+
+type AcceptItem = Preset | `${string}/${string}` | `.${string}` | FileType;
+
+type Accept = 'any' | AcceptItem | readonly AcceptItem[];
+
+type Verification = 'signature' | 'container' | 'heuristic' | 'none';
+
+declare const defineFileType: (definition: FileType) => FileType;
+```
+
+## Stored files and storage adapters
+
+```ts check=types
+interface IncomingFile extends FileMeta {
+  stream: Readable;
+  key: string;
+  maxSize: number;
+}
+
+interface StoreContext {
+  req: Request;
+  signal: AbortSignal;
+}
+
+interface StorageAdapter<Stored extends object = object> {
+  readonly name: string;
+  readonly maxFileSize?: number;
+  store(
+    file: IncomingFile,
+    context: StoreContext,
+  ): Promise<{ key: string } & Stored>;
+  remove(key: string): Promise<void>;
+}
+
+type StoredBy<S> = S extends StorageAdapter<infer Stored> ? Stored : never;
+
+type UploadedFile<S = StorageAdapter> = FileMeta & {
+  size: number;
+  key: string;
+} & StoredBy<S>;
+```
+
+`StoredBy` extracts the properties an adapter adds to each file.
+
+### Memory and disk
+
+```ts check=types
+interface MemoryOptions {
+  maxFileSize?: Size;
+}
+
+interface DiskOptions {
+  directory: string;
+}
+
+declare const memory: (
+  options?: MemoryOptions,
+) => StorageAdapter<{ buffer: Buffer }>;
+declare const disk: (options: DiskOptions) => StorageAdapter<{ path: string }>;
+```
+
+### `req.file` and `req.files`
+
+Importing the package declares `req.file` and `req.files` on the Express request, so `@types/multer` is not needed. These use the Multer shape, but each entry lacks `filename`, `destination` and `encoding`. If your project also loads `@types/multer`, TypeScript still lists those three properties even though they are `undefined` at runtime. Prefer `get(req)` for properties specific to your storage.
+
+```ts context=none
+declare global {
+  namespace Express {
+    namespace Multer {
+      interface File {
+        fieldname: string;
+        originalname: string;
+        mimetype: string;
+        size: number;
+        path: string;
+        buffer: Buffer;
+      }
+    }
+    interface Request {
+      file?: Multer.File | undefined;
+      files?:
+        | { [fieldname: string]: Multer.File[] }
+        | Multer.File[]
+        | undefined;
+    }
+  }
+}
+```
+
+`path` is only present with disk storage and `buffer` only with memory storage, although the Multer shape types both as required.
+
+## Errors
+
+```ts check=types
+type UploadErrorCode =
+  | 'FILE_REQUIRED'
+  | 'FILE_EMPTY'
+  | 'TOO_MANY_FILES'
+  | 'UNEXPECTED_FIELD'
+  | 'MALFORMED_BODY'
+  | 'TEXT_FIELD_LIMIT'
+  | 'REQUEST_ABORTED'
+  | 'FILE_TOO_LARGE'
+  | 'REQUEST_TOO_LARGE'
+  | 'NOT_MULTIPART'
+  | 'TYPE_NOT_ALLOWED'
+  | 'TYPE_MISMATCH'
+  | 'INVALID_KEY'
+  | 'STORAGE_FAILED';
+
+declare class UploadError extends Error {
+  readonly errorCode: UploadErrorCode;
+  readonly status: number;
+  readonly statusCode: number;
+  readonly expose: boolean;
+  readonly field?: string;
+  readonly filename?: string;
+  readonly cleanupErrors?: readonly unknown[];
+  constructor(
+    errorCode: UploadErrorCode,
+    details?: { field?: string; filename?: string; cause?: unknown },
+  );
+  override get name(): string;
+}
+```
+
+## Amazon S3
+
+Exported from `express-file-wizardry/s3`.
+
+```ts check=types from=s3
+interface S3Options {
+  client: S3Client;
+  bucket: string;
+  overwrite?: boolean;
+  params?: Omit<
+    Partial<PutObjectCommandInput>,
+    'Bucket' | 'Key' | 'Body' | 'ContentType' | 'ContentLength' | 'IfNoneMatch'
+  >;
+}
+
+interface S3File {
+  bucket: string;
+  etag?: string;
+}
+
+declare const s3: (options: S3Options) => StorageAdapter<S3File>;
+```
+
+## Cloudinary
+
+Exported from `express-file-wizardry/cloudinary`.
+
+```ts check=types from=cloudinary
+interface CloudinaryOptions {
+  client: {
+    uploader: Pick<typeof v2.uploader, 'upload_stream' | 'destroy'>;
+  };
+  access?: 'public' | 'authenticated';
+  overwrite?: boolean;
+  params?: UploadApiOptions;
+}
+
+interface CloudinaryFile {
+  publicId: string;
+  resourceType: 'image' | 'video' | 'raw';
+}
+
+declare function cloudinary(
+  options: CloudinaryOptions & { access: 'authenticated' },
+): StorageAdapter<CloudinaryFile>;
+declare function cloudinary(
+  options: CloudinaryOptions & { access?: 'public' },
+): StorageAdapter<CloudinaryFile & { url: string }>;
+declare function cloudinary(
+  options: CloudinaryOptions,
+): StorageAdapter<CloudinaryFile & { url?: string }>;
+```
+
+`url` is a required `string` for public access and absent for `'authenticated'`. When `access` is only known as the union, `url` is optional.
+
+## Azure Blob Storage
+
+Exported from `express-file-wizardry/azure`. `AzureContainer` describes the parts of a `ContainerClient` that the adapter uses, which lets both the ES module and CommonJS builds of the Azure SDK fit.
+
+```ts check=types from=azure
+interface AzureContainer {
+  readonly containerName: string;
+  getBlockBlobClient(name: string): {
+    uploadStream(
+      stream: Readable,
+      bufferSize: number,
+      maxConcurrency: number,
+      options: BlockBlobUploadStreamOptions,
+    ): Promise<{ etag?: string }>;
+    deleteIfExists(options: { deleteSnapshots: 'include' }): Promise<unknown>;
+  };
+}
+
+interface AzureOptions {
+  container: AzureContainer;
+  overwrite?: boolean;
+  params?: Pick<
+    BlockBlobUploadStreamOptions,
+    'metadata' | 'tags' | 'tier' | 'encryptionScope' | 'customerProvidedKey'
+  > & {
+    blobHTTPHeaders?: Omit<
+      BlobHTTPHeaders,
+      'blobContentType' | 'blobContentMD5'
+    >;
+  };
+}
+
+interface AzureFile {
+  container: string;
+  etag?: string;
+}
+
+declare const azure: (options: AzureOptions) => StorageAdapter<AzureFile>;
+```
+
+## Testing
+
+Exported from `express-file-wizardry/testing`.
+
+```ts check=types from=testing
+interface ConformanceOptions<Stored extends object> {
+  adapter: StorageAdapter<Stored>;
+  read(key: string, stored?: { key: string } & Stored): Promise<
+    Buffer | undefined
+  >;
+  emptyFiles?: boolean;
+}
+
+interface ConformanceTest {
+  name: string;
+  run(): Promise<void>;
+}
+
+declare const adapterConformance: <Stored extends object>(
+  options: ConformanceOptions<Stored>,
+) => ConformanceTest[];
+```
+
+## Next steps
+
+- [API reference](/docs/api-reference) for options and defaults.
+- [Custom storage adapters](/docs/guides/custom-storage-adapters) to implement `StorageAdapter`.

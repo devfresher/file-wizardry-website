@@ -1,0 +1,90 @@
+---
+title: Other upload libraries
+description: How express-fileupload, formidable, busboy and file-type relate to File Wizardry 3.0.0.
+section: Compare
+order: 5
+---
+
+These libraries work at different levels. express-fileupload and formidable receive uploads, busboy parses the request stream, and file-type identifies content. For reference, this is a File Wizardry route:
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const report = upload.single('report', { accept: 'pdf' });
+
+app.post('/reports', report, (req, res) => {
+  const file = report.get(req);
+  res.json({ key: file.key, verification: file.verification });
+});
+
+app.listen(3000);
+```
+
+## express-fileupload 1.6.0
+
+express-fileupload is a Busboy-based Express middleware. It exposes files on `req.files`, and you save each one with `file.mv()`.
+
+| Area | express-fileupload 1.6.0 | File Wizardry 3.0.0 |
+|---|---|---|
+| Setup | Usually mounted for the whole app | Middleware for each route |
+| Storage | Memory by default, or temporary files | Memory, disk, S3, Cloudinary, Azure and custom adapters |
+| Validation | No built-in type validation | Required `accept` with content detection |
+| Oversized files | Marked `truncated` unless `abortOnLimit` is set | Rejected with `FILE_TOO_LARGE` |
+| Checksums | `md5` property, with a configurable `hashAlgorithm` | None |
+| Upload timeout | `uploadTimeout`, 60 seconds without data by default | None; use your server's timeouts |
+
+Choose express-fileupload when you want a checksum or an upload timeout built in, or prefer to decide in the handler where each file goes.
+
+[Migrate from express-fileupload](/docs/migrate/express-fileupload)
+
+## formidable 3.5.6
+
+formidable is a form parser that works with any Node.js request. It also parses URL-encoded, JSON and octet-stream bodies.
+
+| Area | formidable 3.5.6 | File Wizardry 3.0.0 |
+|---|---|---|
+| Frameworks | Any Node.js request | Express 4 and 5 |
+| Storage | Disk by default; cloud storage needs a custom write stream | Built-in cloud adapters and custom adapters |
+| Default file limit | 200 MB | 10 MB |
+| Empty files | Rejected by default | Rejected by default |
+| Filtering | `filter` sees client-supplied metadata and skips rejected files | Content is checked and rejected files fail the upload |
+| Events and hashing | Progress events and optional hashing | None |
+| Extensibility | Plugins and `fileWriteStreamHandler` | `StorageAdapter` and `defineFileType()` |
+
+Choose formidable when you are outside Express, need progress events or hashing, or want to parse several body formats with one library.
+
+[Migrate from formidable](/docs/migrate/formidable)
+
+## busboy 1.6.0
+
+busboy is a low-level streaming parser for `multipart/form-data` and `application/x-www-form-urlencoded` bodies. It emits `file` and `field` events, and your code consumes each file stream, stores it and handles limits.
+
+Multer uses busboy, so File Wizardry relies on it indirectly. You do not interact with it when using File Wizardry. Choose busboy directly when you are writing your own upload library or need full control of the stream.
+
+## file-type 22.4.0
+
+file-type detects binary file types from their content. It does not receive or store uploads, so it complements any upload library. File Wizardry uses it in its own tests as a cross-check for its built-in detection.
+
+file-type can be useful alongside File Wizardry when you need to identify a format the package does not know. Its detection functions are asynchronous, while `matches` in `defineFileType()` must return a boolean synchronously, so run file-type in your handler after the upload. The file has already been stored at that point.
+
+```ts check=other library="file-type 22.4.0 example"
+import { readFile } from 'node:fs/promises';
+import { fileTypeFromBuffer } from 'file-type';
+
+const buffer = await readFile('photo.png');
+const detected = await fileTypeFromBuffer(buffer);
+// { ext: 'png', mime: 'image/png' }, or undefined
+```
+
+file-type 22.4.0 is an ESM package and is designed for binary formats.
+
+## Next steps
+
+- [File validation](/docs/guides/file-validation)
+- [Multer vs File Wizardry](/blog/multer-vs-file-wizardry)
+- [All comparisons](/docs/compare)

@@ -1,0 +1,149 @@
+---
+title: From formidable
+description: Move an Express route from formidable 3.5.6 to File Wizardry 3.0.0, with an option mapping and the behaviour that changes.
+section: Migrate
+order: 6
+---
+
+formidable is called inside your handler. File Wizardry runs as Express middleware before it. This guide applies to Express apps on Node.js 22 or later.
+
+Using a coding agent? [Copy the migration prompt](/docs/ai-agents?task=formidable) for this move.
+
+```sh
+npm install express-file-wizardry
+```
+
+## Before: formidable
+
+```ts check=other library="formidable 3.5.6 example" title="before.ts"
+import { mkdirSync } from 'node:fs';
+import express from 'express';
+import formidable from 'formidable';
+
+const app = express();
+mkdirSync('private-uploads', { recursive: true });
+
+app.post('/documents', async (req, res, next) => {
+  const form = formidable({
+    uploadDir: 'private-uploads',
+    keepExtensions: true,
+    maxFileSize: 20 * 1024 * 1024,
+    maxTotalFileSize: 60 * 1024 * 1024,
+    maxFiles: 3,
+    filter: ({ mimetype }) => mimetype === 'application/pdf',
+  });
+  try {
+    const [fields, files] = await form.parse(req);
+    const documents = files.documents ?? [];
+    res.json({
+      title: fields.title?.[0],
+      files: documents.map((file) => file.newFilename),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.listen(3000);
+```
+
+## After: File Wizardry
+
+```ts title="after.ts"
+import express, { type RequestHandler } from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+// Replace with your own authentication.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const documents = upload.array(
+  'documents',
+  { accept: 'pdf', maxFiles: 3, maxSize: '20mb' },
+  { maxTotalSize: '60mb' },
+);
+
+app.post('/documents', requireUser, documents, (req, res) => {
+  res.json({
+    title: req.body.title,
+    files: documents.get(req).map((file) => file.key),
+  });
+});
+
+app.listen(3000);
+```
+
+## Option mapping
+
+| formidable | File Wizardry |
+|---|---|
+| `formidable(options)` and `form.parse(req)` | `createUploader()` and middleware on the route |
+| `uploadDir` | `disk({ directory })` |
+| `filename` | `key` on the uploader or the rule |
+| `keepExtensions` | Default keys include the detected extension |
+| `filter` | `accept` on the rule |
+| `maxFileSize` | `maxSize` on the rule |
+| `maxFiles` | `maxFiles` on each rule |
+| `maxTotalFileSize` | `maxTotalSize` in the route options |
+| `allowEmptyFiles` with `minFileSize: 0` | `allowEmpty` on the rule |
+| `minFileSize` | No equivalent beyond rejecting empty files |
+| `maxFields`, `maxFieldsSize` | Fixed text-field limits |
+| `fileWriteStreamHandler` | A built-in or [custom storage adapter](/docs/storage/custom) |
+| `createDirsFromUploads` | Return a `key` with `/` segments |
+| `hashAlgorithm` | No equivalent |
+| `encoding` | No equivalent |
+| `enabledPlugins`, `form.use()` | No equivalent |
+| `progress`, `fileBegin` and other events | No equivalent |
+
+## File properties
+
+| formidable | File Wizardry |
+|---|---|
+| `filepath` | `path` with disk storage |
+| `newFilename` | `key` |
+| `originalFilename` | `originalname` |
+| `mimetype` | `clientMimetype`. `mimetype` is now the detected type |
+| `size` | `size` |
+| `hash`, `lastModifiedDate` | Not provided |
+
+## Errors
+
+| formidable error | `UploadError` `errorCode` |
+|---|---|
+| `biggerThanMaxFileSize` | `FILE_TOO_LARGE` (413) |
+| `biggerThanTotalMaxFileSize` | `REQUEST_TOO_LARGE` (413) |
+| `maxFilesExceeded` | `TOO_MANY_FILES` (400) |
+| `noEmptyFiles` | `FILE_EMPTY` (400) |
+| `maxFieldsExceeded`, `maxFieldsSizeExceeded` | `TEXT_FIELD_LIMIT` (400) |
+| `aborted` | `REQUEST_ABORTED` (400) |
+| `noParser` | `NOT_MULTIPART` (415) |
+
+Read `status` in place of `httpCode` and `errorCode` in place of `code`.
+
+## Behaviour changes
+
+- **Storage defaults to memory.** Pass `disk({ directory })` to keep writing to disk. The folder is created for you.
+- **Only `multipart/form-data` is parsed.** Use `express.json()` or `express.urlencoded()` for other bodies.
+- **Declare every file field.** Undeclared fields fail with `UNEXPECTED_FIELD`.
+- **Files are required.** Set `optional: true` if a field may be absent.
+- **Text fields are in `req.body`.** A single value is a string, and repeated values form an array.
+- **Rejected types fail the request.** formidable's `filter` skips them.
+- **Defaults are lower.** `maxSize` is `'10mb'` and `array` allows 10 files. formidable 3.5.6 defaults to 200 MB and 1,000 files.
+- **The total limit counts the whole request.** `maxTotalSize` includes text fields and multipart overhead. By default it is the sum of every field's maximum plus 1 MB.
+- **Text is limited to 1 MB in total.** formidable allows 20 MB by default.
+- **Disk storage never overwrites** an existing file.
+
+## Next steps
+
+- [Multiple uploads](/docs/guides/multiple-uploads)
+- [File validation](/docs/guides/file-validation)
+- [Other upload libraries](/docs/compare/other-libraries)

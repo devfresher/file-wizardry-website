@@ -1,0 +1,100 @@
+---
+title: Azure Blob Storage
+description: Stream uploaded files into an Azure Blob Storage container as block blobs.
+section: Storage
+order: 5
+---
+
+Use Azure storage to send uploads to a Blob Storage container. You create the `ContainerClient` yourself, so authentication stays under your control.
+
+## Required packages
+
+Install `@azure/storage-blob` `^12.18.0`.
+
+```sh
+npm install express-file-wizardry @azure/storage-blob
+```
+
+Import the adapter from `express-file-wizardry/azure`.
+
+## Set up Azure storage
+
+```ts title="server.ts"
+import { BlobServiceClient } from '@azure/storage-blob';
+import express from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { azure } from 'express-file-wizardry/azure';
+
+const connectionString = process.env.AZURE_STORAGE_CONNECTION_STRING;
+if (!connectionString) throw new Error('Set AZURE_STORAGE_CONNECTION_STRING');
+
+const app = express();
+const service = BlobServiceClient.fromConnectionString(connectionString);
+const upload = createUploader({
+  storage: azure({ container: service.getContainerClient('my-uploads') }),
+});
+const report = upload.single('report', { accept: 'pdf', maxSize: '20mb' });
+
+app.post('/reports', report, (req, res) => {
+  const file = report.get(req);
+  res.status(201).json({ key: file.key, container: file.container });
+});
+
+app.listen(3000);
+```
+
+The container must already exist. Any `ContainerClient` works, including one created with a Microsoft Entra ID credential. Give the app permission to write and delete blobs in that container.
+
+## Options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `container` | `ContainerClient` | Required | The container that receives the files |
+| `overwrite` | `boolean` | `false` | Lets a file replace an existing blob with the same key |
+| `params` | `object` | `{}` | Extra blob settings applied to every file |
+
+`params` accepts only `blobHTTPHeaders`, `metadata`, `tags`, `tier`, `encryptionScope` and `customerProvidedKey`. Inside `blobHTTPHeaders`, `blobContentType` and `blobContentMD5` are reserved. The same values are used for every file stored by that adapter.
+
+```ts
+const storage = azure({
+  container,
+  params: {
+    metadata: { source: 'form' },
+    tier: 'Cool',
+    blobHTTPHeaders: { blobCacheControl: 'max-age=3600' },
+  },
+});
+```
+
+## Returned properties
+
+Besides the [standard file metadata](/docs/guides/file-metadata), each file has:
+
+| Property | Type | Description |
+|---|---|---|
+| `container` | `string` | The name of the container |
+| `etag` | `string` (optional) | The ETag returned by Azure, when present |
+
+No URL is returned. File Wizardry does not generate SAS URLs. Use your `ContainerClient` with `key` to read or share a file.
+
+## Behaviour
+
+- Files are streamed as block blobs in 4 MB blocks, with up to four blocks in flight. A blob appears only once all its blocks are committed.
+- `blobContentType` is the detected `mimetype`.
+- Blobs are private unless the container allows public access.
+- Everything except images other than SVG, audio, video, PDFs and plain text is stored with `blobContentDisposition: 'attachment'`. A `blobContentDisposition` in `params` is kept for the inline types, and for other types only when it starts with `attachment`.
+- An existing key makes the upload fail with `STORAGE_FAILED` unless `overwrite` is `true`.
+- `upload.remove(key)` deletes the blob and its snapshots.
+- Azure discards uncommitted blocks from an interrupted upload after a week.
+
+<Callout type="warning" title="Overwrite and failed requests">
+
+With `overwrite: true`, if another part of the same request fails after a file replaced an older blob, cleanup removes the new blob and the old one is lost. Prefer unique keys.
+
+</Callout>
+
+## Next steps
+
+- [File management](/docs/guides/file-management) for keys and deletion
+- [Security](/docs/security) for cloud storage considerations
+- [Custom storage](/docs/storage/custom) for other destinations

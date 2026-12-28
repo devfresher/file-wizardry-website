@@ -1,0 +1,55 @@
+---
+import Icon from '../ui/Icon.astro';
+import type { IconName } from '../ui/icons';
+import Section from '../ui/Section.astro';
+
+const steps: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'file', title: 'Receive', text: 'Multer parses the multipart request underneath.' },
+  { icon: 'shield', title: 'Check content', text: 'The first 4 KB are inspected before anything is stored.' },
+  { icon: 'gauge', title: 'Enforce limits', text: 'Size and file counts are checked as data arrives.' },
+  { icon: 'database', title: 'Store', text: 'The file is written under a safe, random key.' },
+  { icon: 'undo', title: 'Clean up', text: 'If the upload fails, files it stored are removed.' },
+];
+---
+
+<Section id="how-it-works" eyebrow="How it works" title="From request to stored file." class="pt-0 md:pt-0">
+  <ol class="steps grid gap-6 lg:grid-cols-5 lg:gap-4">
+    {
+      steps.map(({ icon, title, text }, index) => (
+        <li class="relative flex gap-4 lg:flex-col">
+          <span class="relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-accent">
+            <Icon name={icon} size={20} />
+          </span>
+          <div>
+            <p class="font-mono text-xs text-muted">Step {index + 1}</p>
+            <h3 class="text-base tracking-normal">{title}</h3>
+            <p class="mt-1 text-sm text-muted">{text}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</Section>
+
+<style>
+  .steps li:not(:last-child)::before {
+    content: '';
+    position: absolute;
+    left: 21px;
+    top: 44px;
+    bottom: -1.5rem;
+    width: 2px;
+    background: linear-gradient(var(--accent), var(--border));
+  }
+  @media (min-width: 1024px) {
+    .steps li:not(:last-child)::before {
+      left: 44px;
+      right: -1rem;
+      top: 21px;
+      bottom: auto;
+      width: auto;
+      height: 2px;
+      background: linear-gradient(90deg, var(--accent), var(--border));
+    }
+  }
+</style>

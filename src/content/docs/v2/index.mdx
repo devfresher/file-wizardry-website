@@ -1,0 +1,55 @@
+---
+title: Overview and installation
+description: Install express-file-wizardry 2.2.0 and accept your first upload.
+section: Legacy
+order: 1
+---
+
+Version 2 provides a `FileWizardry` class that creates Express upload middleware. It stores files in memory, on disk, in Amazon S3 or in Cloudinary.
+
+## Installation
+
+```sh
+npm install express-file-wizardry@2
+```
+
+Express 4 or 5 is a peer dependency. The AWS S3 and Cloudinary clients are installed with the package. No Node.js engine is declared; the package's CI ran on Node.js 22, 24 and 26.
+
+TypeScript users need `@types/multer` to type `req.file` and `req.files`.
+
+```sh
+npm install -D @types/express @types/multer
+```
+
+## Quick start
+
+```ts title="server.ts"
+import express from 'express';
+import { FileWizardry } from 'express-file-wizardry';
+
+const app = express();
+const fileWizardry = new FileWizardry();
+const image = fileWizardry.upload({
+  formats: ['image/jpeg', 'image/png'],
+  fieldName: 'image',
+  maxSize: 5 * 1024 * 1024,
+});
+
+app.post('/upload', image, (req, res) => {
+  if (req.fileValidationError) {
+    res.status(400).json({ error: req.fileValidationError.message });
+    return;
+  }
+  res.json({ size: req.file?.size });
+});
+
+app.listen(3000);
+```
+
+Without a storage type, files are kept in memory. The route runs even when an upload fails, so check `req.fileValidationError` first.
+
+## Next steps
+
+- [Usage](/docs/v2/usage) for multiple files, errors and deletion.
+- [Storage](/docs/v2/storage) for disk, S3 and Cloudinary.
+- [Security notes and limitations](/docs/v2/security) before you deploy.

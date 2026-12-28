@@ -1,0 +1,211 @@
+---
+title: File management
+description: Choose storage keys, serve stored files, delete them and clean up when your own handler rejects a request.
+section: Advanced
+order: 2
+---
+
+Every stored file has a `key`. Save it with the record it belongs to, and use it to find or delete the file later.
+
+```ts title="server.ts"
+import path from 'node:path';
+import express, { type RequestHandler } from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const directory = path.resolve('private-uploads');
+const upload = createUploader({
+  storage: disk({ directory }),
+  key: ({ file, id }) => `documents/${id}${file.extension}`,
+});
+const document = upload.single('document', { accept: 'pdf' });
+
+// Placeholder: replace with your app's real authentication middleware.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+// Stand-in for a database table.
+const records = new Map<string, string>();
+
+app.post('/documents', requireUser, document, (req, res) => {
+  const { key } = document.get(req);
+  const id = String(records.size + 1);
+  records.set(id, key);
+  res.status(201).json({ id });
+});
+
+app.get<{ id: string }>('/documents/:id', requireUser, (req, res, next) => {
+  const key = records.get(req.params.id);
+  if (!key) {
+    res.sendStatus(404);
+    return;
+  }
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.download(key, 'document.pdf', { root: directory }, (error) => {
+    if (error) next(error);
+  });
+});
+
+app.delete<{ id: string }>(
+  '/documents/:id',
+  requireUser,
+  async (req, res, next) => {
+    try {
+      const key = records.get(req.params.id);
+      if (key) await upload.remove(key);
+      records.delete(req.params.id);
+      res.sendStatus(204);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+app.listen(3000);
+```
+
+## Choose a key
+
+By default a key is a random UUID followed by the detected extension, such as `0b9c…e1.png`. Pass a `key` function to `createUploader()` to organise files, or to a single rule to override the uploader's choice.
+
+```ts
+const avatar = upload.single('avatar', {
+  accept: 'image',
+  key: ({ file, id }) => `avatars/${id}${file.extension}`,
+});
+```
+
+The function receives:
+
+| Value | Description |
+|---|---|
+| `req` | The Express request |
+| `file` | The file metadata, including `fieldname`, `mimetype` and `extension` |
+| `id` | A random UUID for this file |
+
+It may return a string or a promise. It runs after the file type is checked and before the file is stored, so `file.size` is not available yet. `req.body` holds only the text fields that arrived before this file.
+
+```ts
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+  key: async ({ req, file, id }) => {
+    const year = new Date().getFullYear();
+    const folder = req.path.startsWith('/admin') ? 'internal' : 'public';
+    return `${folder}/${year}/${id}${file.extension}`;
+  },
+});
+```
+
+An `Error` thrown by a `key` function goes to your error handler unchanged.
+
+### Key rules
+
+A key is rejected with `INVALID_KEY` if it:
+
+- is empty or not a string
+- is longer than 1,024 bytes
+- contains control characters, invalid Unicode or a backslash
+- is an absolute path, such as `/etc/file` or `C:/file`
+- has an empty path segment, as in `a//b` or `a/`
+- has a segment that ends with a dot or a space, which includes `.` and `..`
+
+The reason is in `error.cause`.
+
+### Avoid collisions
+
+Disk and cloud storage refuse a key that is already taken. Keep `id` in your keys. Cloud adapters accept `overwrite: true`, but a later failure in the same request then removes the new file and the old one is lost.
+
+Some adapters return a different key from the one you chose. [Cloudinary](/docs/storage/cloudinary) prefixes it with the resource and delivery types, so always save `file.key`.
+
+## Serve files
+
+File Wizardry stores files and does not serve them. How you deliver them depends on the storage.
+
+- **Disk:** send the file from a route that checks access, using `res.download()` with `root` set to your storage folder.
+- **S3 and Azure:** no URL is returned. Read the object with your provider's client, or generate a signed URL with that provider's SDK.
+- **Cloudinary:** public files include a `url`. For `access: 'authenticated'`, sign a URL with the Cloudinary SDK.
+
+Look up the key from your own records, as in the example above, so you can check that the user may access the file. See [Security](/docs/security) for the headers and domain choices that keep served files safe.
+
+## Delete files
+
+```ts
+await upload.remove(key);
+```
+
+`remove` succeeds if the file is already gone. If deletion fails, the promise rejects with the storage error. Memory storage has nothing to delete.
+
+### Routes with their own storage
+
+A string key always goes to the uploader's storage. To delete from a route's own storage during the same request, pass the file object returned by `.get(req)`.
+
+```ts
+const archive = disk({ directory: 'archive-uploads' });
+const report = upload.single(
+  'report',
+  { accept: 'pdf' },
+  { storage: archive },
+);
+
+app.post('/reports', report, async (req, res, next) => {
+  const file = report.get(req);
+  try {
+    if (req.body.preview === 'true') {
+      await upload.remove(file);
+      res.json({ size: file.size });
+      return;
+    }
+    res.status(201).json({ key: file.key });
+  } catch (error) {
+    next(error);
+  }
+});
+```
+
+This only works with that same object. A copy, or a key read back from a database later, falls back to the uploader's storage. To delete later, keep a reference to the route's adapter and call its `remove` method.
+
+```ts
+const archive = disk({ directory: 'archive-uploads' });
+await archive.remove(key);
+```
+
+## Clean up after rejecting a request
+
+File Wizardry removes stored files when the upload itself fails. Once your handler runs, the files are yours. If your handler rejects the request or fails to save its record, remove them yourself.
+
+```ts
+const article = upload.fields({
+  cover: { accept: 'image' },
+  attachments: { accept: 'pdf', maxFiles: 5, optional: true },
+});
+
+app.post('/articles', requireUser, article, async (req, res, next) => {
+  const { cover, attachments } = article.get(req);
+  const files = [cover, ...attachments];
+  try {
+    const { title } = req.body as { title?: unknown };
+    if (typeof title !== 'string' || title === '') {
+      await Promise.all(files.map((file) => upload.remove(file)));
+      res.status(400).json({ error: 'A title is required.' });
+      return;
+    }
+    res.status(201).json({ title, cover: cover.key });
+  } catch (error) {
+    await Promise.allSettled(files.map((file) => upload.remove(file)));
+    next(error);
+  }
+});
+```
+
+The same pattern applies when you reject a file because of its `verification` level.
+
+## Next steps
+
+- [Security](/docs/security) for serving uploads safely
+- [Error handling](/docs/guides/error-handling) for upload failures
+- [Troubleshooting](/docs/guides/troubleshooting) if keys or deletion fail

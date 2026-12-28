@@ -1,0 +1,35 @@
+---
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  variant?: 'icon' | 'field';
+  class?: string;
+}
+
+const { variant = 'icon', class: className } = Astro.props;
+---
+
+{
+  variant === 'icon' ? (
+    <button
+      type="button"
+      data-search-open
+      aria-label="Search documentation"
+      aria-haspopup="dialog"
+      class:list={['inline-flex size-9 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg', className]}
+    >
+      <Icon name="search" />
+    </button>
+  ) : (
+    <button
+      type="button"
+      data-search-open
+      aria-haspopup="dialog"
+      class:list={['flex h-10 w-full items-center gap-2 rounded-md border border-line px-3 text-sm text-muted transition-colors hover:border-line-strong hover:text-fg', className]}
+    >
+      <Icon name="search" size={16} />
+      <span>Search docs</span>
+      <kbd class="ml-auto rounded border border-line px-1.5 text-[0.7rem]" data-search-shortcut>Ctrl K</kbd>
+    </button>
+  )
+}

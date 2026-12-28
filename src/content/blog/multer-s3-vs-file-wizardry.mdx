@@ -1,0 +1,163 @@
+---
+title: Multer-S3 vs File Wizardry
+description: Comparing multer-s3 3.0.1 with the File Wizardry 3.0.0 S3 adapter for streaming Express uploads to Amazon S3.
+publishedAt: 2026-12-28
+author: Usman Soliu
+category: Comparisons
+tags: [multer-s3, s3, express]
+draft: false
+related: [/docs/compare/multer-s3, /docs/migrate/multer-s3]
+---
+
+multer-s3 and File Wizardry's S3 adapter solve the same storage problem in a similar way. Both stream the incoming file to S3 with `Upload` from `@aws-sdk/lib-storage`, so the whole file does not have to sit in memory.
+
+They sit at different layers. multer-s3 is a storage engine that plugs into Multer. File Wizardry's S3 adapter is one part of an upload library that also handles validation and errors. This article compares multer-s3 3.0.1, released in May 2022, used with Multer 2.5.0, against `express-file-wizardry` 3.0.0. I maintain File Wizardry.
+
+## The same task in both
+
+The task is a route that accepts up to three PDF documents of 20 MB each and stores them in a private S3 bucket under an `invoices/` prefix.
+
+### With multer-s3
+
+```ts check=other library="multer-s3 3.0.1 example" title="multer-s3-server.ts"
+import { randomUUID } from 'node:crypto';
+import { S3Client } from '@aws-sdk/client-s3';
+import express from 'express';
+import multer from 'multer';
+import multerS3 from 'multer-s3';
+
+const app = express();
+const client = new S3Client({ region: 'eu-west-1' });
+
+const upload = multer({
+  storage: multerS3({
+    s3: client,
+    bucket: 'my-uploads',
+    contentType: multerS3.AUTO_CONTENT_TYPE,
+    serverSideEncryption: 'AES256',
+    key: (_req, _file, cb) => cb(null, `invoices/${randomUUID()}.pdf`),
+  }),
+  limits: { fileSize: 20 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype === 'application/pdf') return cb(null, true);
+    cb(new Error('Only PDF files are allowed'));
+  },
+});
+
+app.post('/invoices', upload.array('invoices', 3), (req, res) => {
+  const files = req.files as Express.MulterS3.File[];
+  res.status(201).json(
+    files.map((file) => ({ key: file.key, location: file.location })),
+  );
+});
+
+app.listen(3000);
+```
+
+### With File Wizardry
+
+```ts title="file-wizardry-server.ts"
+import { S3Client } from '@aws-sdk/client-s3';
+import express from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { s3 } from 'express-file-wizardry/s3';
+
+const app = express();
+const client = new S3Client({ region: 'eu-west-1' });
+
+const upload = createUploader({
+  storage: s3({
+    client,
+    bucket: 'my-uploads',
+    params: { ServerSideEncryption: 'AES256' },
+  }),
+  key: ({ file, id }) => `invoices/${id}${file.extension}`,
+});
+const invoices = upload.array('invoices', {
+  accept: 'pdf',
+  maxFiles: 3,
+  maxSize: '20mb',
+});
+
+app.post('/invoices', invoices, (req, res) => {
+  const files = invoices.get(req);
+  res.status(201).json(
+    files.map((file) => ({ key: file.key, bucket: file.bucket })),
+  );
+});
+
+app.listen(3000);
+```
+
+In production, authenticate the user before either upload middleware runs.
+
+## Upload handling
+
+multer-s3 leaves request handling to Multer. You get Multer's `single`, `array`, `fields`, `none` and `any`, and Multer's limits.
+
+File Wizardry provides the middleware itself, using Multer internally. Each field has a rule, files are required unless marked `optional`, and you read results with `.get(req)`. The [Multer comparison](/blog/multer-vs-file-wizardry) covers that layer in more detail.
+
+## Storage
+
+Both use `@aws-sdk/lib-storage`. multer-s3 depends on it directly and lists `@aws-sdk/client-s3` `^3.0.0` as a peer. File Wizardry lists both as optional peers at `^3.635.0`, so you install them yourself.
+
+The defaults differ:
+
+- **Content type.** multer-s3 stores `application/octet-stream` unless you set `contentType`. `AUTO_CONTENT_TYPE` inspects the first chunk with `file-type` 3.x and falls back to `application/octet-stream`. File Wizardry always stores the type it detected.
+- **ACL.** multer-s3 sends `private`. File Wizardry sends no ACL, so the bucket's settings apply.
+- **Storage class.** multer-s3 sends `STANDARD`. File Wizardry sends none unless you set one.
+- **Existing keys.** multer-s3 replaces an object with the same key. File Wizardry uses a conditional write and refuses existing keys unless `overwrite: true`.
+- **Disposition.** multer-s3 sends `Content-Disposition` only when you set it. File Wizardry stores everything except images other than SVG, audio, video, PDFs and plain text as `attachment`.
+
+multer-s3 returns more data about each object, including `location`, `acl`, `metadata`, `storageClass` and `versionId`. File Wizardry returns `key`, `bucket` and `etag`, alongside the usual file metadata. It does not return a URL or generate signed URLs.
+
+## Validation
+
+With multer-s3, validation is Multer's `fileFilter`, which sees the client's metadata. `AUTO_CONTENT_TYPE` labels the object but does not reject it. In the example above, a file labelled `application/pdf` with other content would still be stored.
+
+File Wizardry checks the first 4,100 bytes against `accept` before storage begins. That check covers only the start of the file, and a valid PDF can still contain scripts.
+
+## Errors
+
+multer-s3 passes S3 errors to Multer, which forwards them to Express unchanged. Limit errors are `MulterError` instances without an HTTP status.
+
+File Wizardry wraps S3 failures as `STORAGE_FAILED` with status 500 and keeps the original error in `cause`. Validation failures have their own `errorCode` and status.
+
+## Cleanup
+
+Both delete stored objects when the upload fails. Multer calls multer-s3's `_removeFile`, which sends `DeleteObject`. File Wizardry calls the adapter's `remove`, which does the same.
+
+File Wizardry also exposes `upload.remove(key)` for deleting objects later. Its credentials need `s3:PutObject`, `s3:DeleteObject` and `s3:AbortMultipartUpload`.
+
+With either tool, an object can remain if the connection drops after S3 stored it but before the response arrived. A lifecycle rule for incomplete multipart uploads is worth adding in both cases.
+
+## TypeScript
+
+multer-s3 relies on `@types/multer-s3`. You cast `req.files` to `Express.MulterS3.File`. In `@types/multer-s3` 3.0.3, `storageClass`, `sseKmsKeyId` and `contentEncoding` are missing from the options type even though the library accepts them.
+
+File Wizardry bundles its types. The result of `.get(req)` includes `bucket` and an optional `etag`, and `params` is typed from the AWS SDK's `PutObjectCommandInput`.
+
+## Extensibility
+
+multer-s3 is flexible per file. `bucket`, `acl`, `metadata`, `cacheControl`, `storageClass` and the other settings can each be a callback that receives the request and the file. You can route each upload to a different bucket or attach request-specific metadata.
+
+File Wizardry only varies `key` per file. `params` is static, although it accepts any `PutObjectCommand` field except the reserved ones. A route can use its own adapter through the `storage` route option. For per-file settings beyond that, you would write a [custom storage adapter](/docs/storage/custom).
+
+## Configuration
+
+multer-s3 has named options for the common S3 settings and needs only `s3` and `bucket`. File Wizardry needs `client` and `bucket` and puts the rest in `params` using the SDK's own names. The upload rule is configured separately on each field.
+
+## When to choose multer-s3
+
+- Bucket, metadata, ACL or another setting must be chosen for each file.
+- You need `location`, `versionId` or the other returned fields.
+- You want to keep an existing Multer setup.
+
+## When to choose File Wizardry
+
+- You want validation, limits and S3 storage in one place.
+- You want every object stored with its detected content type.
+- You want existing keys protected by default.
+- You want typed results without casting.
+
+The [multer-s3 migration guide](/docs/migrate/multer-s3) maps every option, and the [S3 storage guide](/docs/storage/s3) covers the adapter in full.

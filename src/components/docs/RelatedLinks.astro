@@ -1,0 +1,32 @@
+---
+import type { DocPage } from '../../lib/content';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  pages: DocPage[];
+  title?: string;
+}
+
+const { pages, title = 'Related documentation' } = Astro.props;
+---
+
+{
+  pages.length > 0 && (
+    <section class="mt-12 border-t border-line pt-8">
+      <h2 class="mb-4 text-lg">{title}</h2>
+      <ul class="grid gap-3 sm:grid-cols-2">
+        {pages.map((page) => (
+          <li>
+            <a href={page.route} class="group flex h-full flex-col rounded-xl border border-line p-4 transition-colors hover:border-accent">
+              <span class="flex items-center justify-between gap-2 font-medium">
+                {page.title}
+                <Icon name="arrow" size={14} class="shrink-0 text-muted group-hover:text-accent" />
+              </span>
+              <span class="mt-1 text-sm text-muted">{page.description}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

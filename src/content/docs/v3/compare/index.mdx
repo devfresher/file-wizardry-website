@@ -1,0 +1,66 @@
+---
+title: Why File Wizardry
+description: What File Wizardry 3.0.0 adds to Express file uploads, where other libraries fit better, and how to compare them.
+section: Compare
+order: 1
+---
+
+File Wizardry is an upload layer for Express.js built on Multer. You declare what each form field accepts and where files go, and the package handles parsing, content checks, limits, storage and cleanup through one API.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.status(201).json({ key: file.key, type: file.mimetype });
+});
+
+app.listen(3000);
+```
+
+## What you get
+
+- **A rule for every field.** Each field declares its accepted types, size and count.
+- **Content checks before storage.** The first 4,100 bytes of each file are inspected, and `verification` reports how the type was established.
+- **Limits on by default.** Each file is limited to 10 MB and each `array` field to 10 files unless you change them.
+- **One storage interface.** Memory, disk, S3, Cloudinary, Azure and custom adapters share the same contract and `upload.remove()`.
+- **HTTP-aware errors.** Every `UploadError` has a `status` and an `errorCode`.
+- **Inferred types.** `.get(req)` is typed from your rule and storage adapter.
+
+## Comparisons
+
+| Tool | Version | What it is | Compare | Migrate |
+|---|---|---|---|---|
+| Multer | 2.5.0 | Express multipart middleware | [Multer](/docs/compare/multer) | [From Multer](/docs/migrate/multer) |
+| multer-s3 | 3.0.1 | Multer storage engine for S3 | [multer-s3](/docs/compare/multer-s3) | [From multer-s3](/docs/migrate/multer-s3) |
+| multer-storage-cloudinary | 4.0.0 | Multer storage engine for Cloudinary | [multer-storage-cloudinary](/docs/compare/multer-storage-cloudinary) | [From multer-storage-cloudinary](/docs/migrate/multer-storage-cloudinary) |
+| express-fileupload | 1.6.0 | Express upload middleware | [Other upload libraries](/docs/compare/other-libraries) | [From express-fileupload](/docs/migrate/express-fileupload) |
+| formidable | 3.5.6 | Framework-independent form parser | [Other upload libraries](/docs/compare/other-libraries) | [From formidable](/docs/migrate/formidable) |
+| busboy | 1.6.0 | Low-level streaming parser | [Other upload libraries](/docs/compare/other-libraries) | None |
+| file-type | 22.4.0 | File type detection library | [Other upload libraries](/docs/compare/other-libraries) | None |
+
+## When another tool fits better
+
+File Wizardry makes choices that will not suit every route. Another library is likely a better fit when you need:
+
+- Node.js earlier than 22, or a framework other than Express
+- text-only multipart forms or files in unknown field names
+- limits computed for each request, or configurable text-field limits
+- cloud storage settings that vary per file
+- progress events, checksums or resumable uploads
+
+Your app still needs to handle authentication, rate limiting and malware scanning. See [Security](/docs/security).
+
+## Further reading
+
+- [Multer vs File Wizardry](/blog/multer-vs-file-wizardry)
+- [Multer-S3 vs File Wizardry](/blog/multer-s3-vs-file-wizardry)
+- [Multer-Storage-Cloudinary vs File Wizardry](/blog/multer-storage-cloudinary-vs-file-wizardry)
+- [Introducing express-file-wizardry v3.0.0](/blog/introducing-express-file-wizardry-v3)

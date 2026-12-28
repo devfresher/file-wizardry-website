@@ -1,0 +1,56 @@
+---
+title: multer-s3
+description: How the multer-s3 3.0.1 storage engine compares with the File Wizardry 3.0.0 S3 adapter.
+section: Compare
+order: 3
+---
+
+multer-s3 is a streaming S3 storage engine for Multer. Version 3 uses AWS SDK v3, and 3.0.1 was released in May 2022. File Wizardry's [S3 adapter](/docs/storage/s3) is used with its own upload middleware.
+
+## At a glance
+
+| Area | multer-s3 3.0.1 | File Wizardry 3.0.0 S3 adapter |
+|---|---|---|
+| Upload handling | Provided by Multer | Provided by File Wizardry |
+| Storage | Streams with `@aws-sdk/lib-storage` | Streams with `@aws-sdk/lib-storage` |
+| Content type | `application/octet-stream` by default; optional `AUTO_CONTENT_TYPE` detection | The detected type is always used |
+| Validation | Left to Multer's `fileFilter` | Built-in rules |
+| Per-file settings | Most options accept callbacks | Only `key` varies per file; `params` is static |
+| Default ACL | Sends `private` | Sends no ACL |
+| Overwrite | Replaces an existing key | Refuses existing keys by default |
+| Returned data | `location`, `acl`, `metadata`, `versionId` and more | `key`, `bucket`, `etag` |
+| TypeScript | `@types/multer-s3` | Bundled |
+
+## The S3 adapter
+
+```ts title="storage.ts"
+import { S3Client } from '@aws-sdk/client-s3';
+import { createUploader } from 'express-file-wizardry';
+import { s3 } from 'express-file-wizardry/s3';
+
+const upload = createUploader({
+  storage: s3({
+    client: new S3Client({ region: 'eu-west-1' }),
+    bucket: 'my-uploads',
+    params: { CacheControl: 'max-age=3600' },
+  }),
+  key: ({ file, id }) => `uploads/${id}${file.extension}`,
+});
+```
+
+## Choose multer-s3 when
+
+- bucket, metadata or ACL must be chosen for each file
+- you need returned fields such as `location` or `versionId`
+- you want to keep your existing Multer setup
+
+## Choose File Wizardry when
+
+- you want validation and S3 storage configured together
+- you want the detected content type stored on every object
+- you want existing keys protected by default
+
+## Next steps
+
+- [Migrate from multer-s3](/docs/migrate/multer-s3)
+- [Multer-S3 vs File Wizardry](/blog/multer-s3-vs-file-wizardry) for the same route built with both

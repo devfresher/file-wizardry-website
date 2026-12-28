@@ -1,0 +1,57 @@
+---
+import { equivalentRoute, getVersion, versions, type VersionId } from '../../config/versions';
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  version: VersionId;
+  route: string;
+}
+
+const { version, route } = Astro.props;
+const current = getVersion(version);
+---
+
+<details data-version-switcher class="relative">
+  <summary
+    class="flex h-10 cursor-pointer list-none items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 text-sm hover:border-line-strong [&::-webkit-details-marker]:hidden"
+  >
+    <span class="flex items-center gap-2">
+      <span class="sr-only">Documentation version: </span>
+      <span class="font-mono text-xs">{current.label}</span>
+      {' '}
+      <span class="text-xs text-muted">{current.status === 'legacy' ? 'Legacy' : 'Latest'}</span>
+    </span>
+    <Icon name="chevron-down" size={14} class="text-muted" />
+  </summary>
+  <ul class="absolute inset-x-0 top-full z-20 mt-1 rounded-md border border-line bg-surface p-1 shadow-[var(--shadow)]">
+    {
+      versions.map((option) => (
+        <li>
+          <a
+            href={option.id === version ? route : equivalentRoute(route, option.id)}
+            aria-current={option.id === version ? 'true' : undefined}
+            class="flex items-center justify-between rounded px-2.5 py-2 text-sm hover:bg-surface-hover"
+          >
+            <span class="font-mono text-xs">{option.label}</span>
+            <span class="text-xs text-muted">{option.status === 'legacy' ? 'Legacy' : 'Latest'}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</details>
+
+<script>
+  document.querySelectorAll<HTMLDetailsElement>('[data-version-switcher]').forEach((switcher) => {
+    document.addEventListener('click', (event) => {
+      if (switcher.open && !switcher.contains(event.target as Node)) switcher.open = false;
+    });
+    switcher.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && switcher.open) {
+        event.stopPropagation();
+        switcher.open = false;
+        switcher.querySelector('summary')?.focus();
+      }
+    });
+  });
+</script>

@@ -1,0 +1,41 @@
+---
+import type { VersionId } from '../../config/versions';
+import type { SidebarSection } from '../../lib/content';
+import SearchButton from './SearchButton.astro';
+import VersionSwitcher from './VersionSwitcher.astro';
+
+interface Props {
+  sections: SidebarSection[];
+  version: VersionId;
+  route: string;
+}
+
+const { sections, version, route } = Astro.props;
+---
+
+<div class="flex flex-col gap-2">
+  <VersionSwitcher version={version} route={route} />
+  <SearchButton variant="field" />
+</div>
+<nav aria-label="Documentation" class="mt-6 space-y-6">
+  {
+    sections.map((section) => (
+      <div>
+        <p class="mb-2 px-3 font-mono text-xs font-medium tracking-wide text-muted uppercase">{section.title}</p>
+        <ul class="space-y-0.5">
+          {section.links.map(({ title, href }) => (
+            <li>
+              <a
+                href={href}
+                aria-current={href === route ? 'page' : undefined}
+                class="block rounded-md px-3 py-1.5 text-sm text-muted transition-colors hover:text-fg aria-[current=page]:bg-accent-soft aria-[current=page]:font-medium aria-[current=page]:text-fg"
+              >
+                {title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))
+  }
+</nav>

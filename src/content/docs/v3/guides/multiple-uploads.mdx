@@ -1,0 +1,108 @@
+---
+title: Multiple uploads
+description: Use upload.array to accept several files that share one form field and one rule.
+section: Core concepts
+order: 3
+---
+
+`upload.array(field, rule, options?)` accepts a list of files in `field`. Every file is checked against the same rule.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+
+const photos = upload.array('photos', {
+  accept: 'image',
+  maxFiles: 5,
+  maxSize: '4mb',
+});
+
+app.post('/photos', photos, (req, res) => {
+  const files = photos.get(req);
+  res.status(201).json(files.map(({ key, size }) => ({ key, size })));
+});
+
+app.listen(3000);
+```
+
+Repeat the field name for each file:
+
+```sh
+curl -F "photos=@one.png" -F "photos=@two.jpg" \
+  http://localhost:3000/photos
+```
+
+## Read the files
+
+`.get(req)` returns an array of files in the order they were sent.
+
+## Limit the number and size
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `maxFiles` | `number` | `10` | Most files allowed in the field |
+| `maxSize` | `Size` | `'10mb'` | Largest size of each file |
+
+`maxFiles` must be a whole number of at least 1. One file too many fails the request with `TOO_MANY_FILES`.
+
+Because `maxSize` applies to each file, the whole request can reach `maxFiles × maxSize`. Cap the total with the `maxTotalSize` route option:
+
+```ts
+const scans = upload.array(
+  'scans',
+  { accept: 'pdf', maxFiles: 20, maxSize: '10mb' },
+  { maxTotalSize: '50mb' },
+);
+```
+
+<Callout type="tip">
+
+Set `maxTotalSize` when you use [memory storage](/docs/storage/memory). With the defaults, one request can hold 100 MB of files in memory.
+
+</Callout>
+
+## Allow no files
+
+At least one file is required by default. With `optional: true`, a request without files gives you an empty array.
+
+```ts
+const receipts = upload.array('receipts', {
+  accept: ['image', 'pdf'],
+  maxFiles: 3,
+  optional: true,
+});
+
+app.post('/expenses', requireUser, receipts, (req, res) => {
+  res.json({ receipts: receipts.get(req).length });
+});
+```
+
+## Handle failures
+
+The upload succeeds or fails as a whole. If one file is rejected, files already stored by that request are removed and your handler does not run.
+
+If your handler rejects the request afterwards, remove the files yourself:
+
+```ts
+const batch = upload.array('batch', { accept: 'csv', maxFiles: 4 });
+
+app.post('/batches', requireUser, batch, async (req, res) => {
+  const files = batch.get(req);
+  if (files.length < 2) {
+    await Promise.all(files.map((file) => upload.remove(file)));
+    res.status(400).json({ error: 'Send at least two files.' });
+    return;
+  }
+  res.status(201).json({ count: files.length });
+});
+```
+
+## Next steps
+
+- [Multiple fields](/docs/guides/multiple-fields) when files need different rules
+- [File management](/docs/guides/file-management) for keys and deletion

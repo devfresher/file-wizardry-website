@@ -1,0 +1,23 @@
+---
+import { render } from 'astro:content';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { getDocs, type DocPage } from '../../lib/content';
+import { mdxComponents } from '../../lib/mdx';
+
+export async function getStaticPaths() {
+  const pages = await getDocs();
+  return pages.map((page) => ({ params: { slug: page.slug }, props: { page, pages } }));
+}
+
+interface Props {
+  page: DocPage;
+  pages: DocPage[];
+}
+
+const { page, pages } = Astro.props;
+const { Content, headings } = await render(page.entry);
+---
+
+<DocsLayout page={page} pages={pages} headings={headings}>
+  <Content components={mdxComponents} />
+</DocsLayout>

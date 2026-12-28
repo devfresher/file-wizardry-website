@@ -1,0 +1,14 @@
+---
+import CopyButton from './CopyButton.astro';
+
+const { 'data-language': language, 'data-title': title, ...rest } = Astro.props;
+const names: Record<string, string> = { ts: 'TypeScript', js: 'JavaScript', sh: 'Terminal', bash: 'Terminal', json: 'JSON', text: 'Text', plaintext: 'Text' };
+---
+
+<div data-code class="code-frame" data-pagefind-weight="0.3">
+  <div class="code-frame-head" data-pagefind-ignore>
+    <span>{title ?? names[language] ?? language ?? 'Code'}</span>
+    <CopyButton />
+  </div>
+  <pre data-language={language} {...rest}><slot /></pre>
+</div>

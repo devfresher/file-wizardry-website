@@ -1,0 +1,193 @@
+---
+title: Custom storage adapters
+description: Implement the full StorageAdapter contract, stream content, handle aborts and check your adapter with the conformance tests.
+section: Advanced
+order: 3
+---
+
+A storage adapter implements `store` and `remove`. This page covers what File Wizardry expects from both. For a short introduction, see [Custom storage](/docs/storage/custom).
+
+```ts title="server.ts"
+import { createHash } from 'node:crypto';
+import { createWriteStream } from 'node:fs';
+import { mkdir, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
+import express from 'express';
+import { createUploader, type StorageAdapter } from 'express-file-wizardry';
+
+const flatStorage = (directory: string): StorageAdapter<{ file: string }> => {
+  // Map any key to a fixed-length file name inside directory.
+  const locate = (key: string) =>
+    path.join(directory, createHash('sha256').update(key).digest('hex'));
+
+  return {
+    name: 'flat',
+
+    async store({ stream, key }, { signal }) {
+      await mkdir(directory, { recursive: true });
+      const file = locate(key);
+      const output = createWriteStream(file, { flags: 'wx' });
+      let created = false;
+      output.once('open', () => {
+        created = true;
+      });
+      try {
+        await pipeline(stream, output, { signal });
+      } catch (error) {
+        if (created) await rm(file, { force: true });
+        throw error;
+      }
+      return { key, file };
+    },
+
+    async remove(key) {
+      await rm(locate(key), { force: true });
+    },
+  };
+};
+
+const app = express();
+const upload = createUploader({ storage: flatStorage('private-uploads') });
+const scan = upload.single('scan', { accept: 'pdf', maxSize: '50mb' });
+
+app.post('/scans', scan, (req, res) => {
+  res.status(201).json({ key: scan.get(req).key });
+});
+
+app.listen(3000);
+```
+
+## The adapter contract
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `name` | `string` | Required | Used in error messages about this adapter |
+| `maxFileSize` | `number` | None | Largest `maxSize` in bytes a rule may use. Larger rules throw when the middleware is created |
+| `store` | `(file: IncomingFile, context: StoreContext) => Promise<{ key: string } & Stored>` | Required | Stores one file |
+| `remove` | `(key: string) => Promise<void>` | Required | Deletes one file |
+
+`Stored` is the object type of the properties your adapter adds to each file.
+
+## What store receives
+
+`IncomingFile` contains the [file metadata](/docs/guides/file-metadata) known before storage (`fieldname`, `originalname`, `clientMimetype`, `mimetype`, `extension` and `verification`) plus:
+
+| Property | Type | Description |
+|---|---|---|
+| `stream` | `Readable` | The content. Its type has already been checked |
+| `key` | `string` | The chosen key, already checked to be a safe relative path |
+| `maxSize` | `number` | The most bytes the stream will deliver |
+
+`StoreContext` contains:
+
+| Property | Type | Description |
+|---|---|---|
+| `req` | `Request` | The Express request |
+| `signal` | `AbortSignal` | Aborted when the upload fails for any reason, including another file being rejected |
+
+## Implement store
+
+Your `store` function must follow these rules:
+
+1. **Read the whole stream** and resolve only once the file is safely stored. If `store` resolves before the stream has ended, File Wizardry removes the file and fails the upload with `STORAGE_FAILED`.
+2. **Reject when the stream fails.** The stream fails when a file exceeds `maxSize` or the client disconnects. `for await` and `pipeline()` propagate that failure. `stream.pipe()` does not.
+3. **Leave nothing behind when it rejects.** Cleanup calls `remove` only for files whose `store` resolved.
+4. **Do not replace an existing file** unless you deliberately offer that.
+
+Errors thrown by `store` reach your error handler as `STORAGE_FAILED`, with the original error in `cause`. If the stream failed because the file was too large, the error is `FILE_TOO_LARGE`.
+
+### Return a key
+
+Return an object with a `key`. You may return a different key from the one you were given, such as a database ID. That returned key is what `file.key` holds and what `remove` receives later. If the returned `key` is missing or empty, the original key is used.
+
+Standard metadata properties always come from File Wizardry, so returning a property such as `mimetype` does not override it.
+
+### Stream or buffer
+
+The stream has no known size in advance. Stream it to destinations that accept a stream. If your destination needs the size first, collect the content and set `maxFileSize` to bound memory use.
+
+```ts
+const rows = new Map<string, Buffer>();
+
+const rowStorage: StorageAdapter = {
+  name: 'rows',
+  maxFileSize: 2 * 1024 * 1024,
+  async store({ stream, key }) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    rows.set(key, Buffer.concat(chunks));
+    return { key };
+  },
+  async remove(key) {
+    rows.delete(key);
+  },
+};
+```
+
+Several uploads can call `store` at the same time, so keep per-file state inside `store`.
+
+## Handle aborts
+
+Most adapters do not need `signal`, because the stream fails as well. Pass it to a client library only if aborting really stops the request there. Otherwise the library can report a failure while the file is still saved. The built-in S3 and Azure adapters deliberately do not pass `signal` on for this reason.
+
+When an upload fails, File Wizardry waits up to 5 seconds for in-flight `store` calls to settle. If `store` resolves after `signal` was aborted, the file is removed.
+
+## Implement remove
+
+`remove(key)` deletes a file. It must resolve if the file is already gone and reject if deleting failed.
+
+During cleanup of a failed upload, errors from `remove` are recorded in the `UploadError`'s `cleanupErrors`. They are not reported when an `Error` from your own `key` function stopped the upload. When you call `upload.remove()`, they are passed back to you.
+
+## Test with adapterConformance
+
+`express-file-wizardry/testing` provides the conformance tests the built-in adapters pass. Each test has a `name` and a `run` function, so any test runner can execute them.
+
+```ts title="storage.test.ts"
+import { it } from 'node:test';
+import type { StorageAdapter } from 'express-file-wizardry';
+import { adapterConformance } from 'express-file-wizardry/testing';
+
+const files = new Map<string, Buffer>();
+const adapter: StorageAdapter = {
+  name: 'map',
+  async store({ stream, key }) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    files.set(key, Buffer.concat(chunks));
+    return { key };
+  },
+  async remove(key) {
+    files.delete(key);
+  },
+};
+
+const tests = adapterConformance({
+  adapter,
+  read: async (key) => files.get(key),
+});
+for (const { name, run } of tests) it(name, run);
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `adapter` | `StorageAdapter` | Required | The adapter under test |
+| `read` | `(key, stored?) => Promise<Buffer \| undefined>` | Required | Reads a file back from storage, or returns `undefined` if it does not exist |
+| `emptyFiles` | `boolean` | `true` | Set to `false` if your service refuses 0-byte files |
+
+`read` should look in the underlying storage directly. Its second argument is what `store` returned, and it is absent when the file should not exist.
+
+The suite checks that content is stored unchanged, that keys with folders, spaces and non-ASCII characters work, that concurrent uploads stay separate, that interrupted uploads reject and leave nothing behind, and that removing a file twice succeeds. Each call to `store` must finish within 30 seconds.
+
+Keep these details in mind when you run it:
+
+- The tests call `store` directly with random bytes labelled `application/octet-stream` and keys under `conformance/`.
+- The largest test file is just over 11 MB, and `maxSize` is set to 64 MB. If your adapter enforces its own limit, raise it for the tests.
+- `context.req` is an empty object during the tests.
+- The suite does not check whether your adapter refuses to overwrite an existing key.
+
+## Next steps
+
+- [File management](/docs/guides/file-management) for keys and deletion
+- [Types and interfaces](/docs/api-reference/types)
+- The [disk adapter source](https://github.com/devfresher/express-file-wizardry/blob/v3.0.0/src/storage/disk.ts) as a reference implementation

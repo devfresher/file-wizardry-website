@@ -1,0 +1,35 @@
+---
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  label?: string;
+  class?: string;
+}
+
+const { label = 'Copy code', class: className } = Astro.props;
+---
+
+<button
+  type="button"
+  data-copy
+  aria-label={label}
+  class:list={['copy-button inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-surface-hover hover:text-fg', className]}
+>
+  <Icon name="copy" size={16} class="copy-icon" />
+  <Icon name="check" size={16} class="copied-icon text-success" />
+</button>
+
+<style>
+  .copy-button :global(.copied-icon),
+  .copy-button[data-copied] :global(.copy-icon) {
+    display: none;
+  }
+  .copy-button[data-copied] :global(.copied-icon) {
+    display: block;
+  }
+</style>
+
+<script>
+  import { initCopyButtons } from '../../lib/copy';
+  initCopyButtons();
+</script>

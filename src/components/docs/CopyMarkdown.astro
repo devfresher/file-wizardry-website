@@ -1,0 +1,57 @@
+---
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  href: string;
+}
+---
+
+<button
+  type="button"
+  data-copy-markdown={Astro.props.href}
+  hidden
+  class="copy-markdown inline-flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-muted transition-colors hover:border-line-strong hover:text-fg"
+>
+  <Icon name="copy" size={14} class="copy-icon" />
+  <Icon name="check" size={14} class="copied-icon text-success" />
+  Copy as Markdown
+</button>
+
+<style>
+  .copy-markdown :global(.copied-icon),
+  .copy-markdown[data-copied] :global(.copy-icon) {
+    display: none;
+  }
+  .copy-markdown[data-copied] :global(.copied-icon) {
+    display: block;
+  }
+</style>
+
+<script>
+  import { announce } from '../../lib/copy';
+
+  const button = document.querySelector<HTMLButtonElement>('[data-copy-markdown]');
+  if (button && navigator.clipboard) {
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const text = fetch(button.dataset.copyMarkdown!).then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      });
+      try {
+        // Passing a promise keeps the write inside the click for Safari.
+        if (typeof ClipboardItem !== 'undefined' && navigator.clipboard.write) {
+          const blob = text.then((value) => new Blob([value], { type: 'text/plain' }));
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+        } else {
+          await navigator.clipboard.writeText(await text);
+        }
+        button.setAttribute('data-copied', '');
+        announce('Page copied as Markdown');
+        setTimeout(() => button.removeAttribute('data-copied'), 1600);
+      } catch {
+        announce('Copy failed. Try again.');
+      }
+    });
+  }
+</script>

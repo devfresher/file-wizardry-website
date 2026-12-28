@@ -1,0 +1,92 @@
+---
+title: API reference
+description: The FileWizardry class, its options and the types exported by version 2.2.0.
+section: Legacy
+order: 4
+---
+
+The package exports `FileWizardry`, the `mimeTypes` and `storage` namespaces, and the `UploadOptions` type.
+
+```ts
+import {
+  FileWizardry,
+  type UploadOptions,
+  type storage,
+} from 'express-file-wizardry';
+
+const diskOptions: storage.DiskStorageOptions = { destination: 'uploads' };
+const fileWizardry = new FileWizardry('disk', diskOptions);
+
+const options: UploadOptions = {
+  formats: ['image/png'],
+  maxSize: 2 * 1024 * 1024,
+};
+const upload = fileWizardry.upload(options);
+```
+
+## `new FileWizardry(initialStorageType?, options?)`
+
+Creates an instance. `initialStorageType` defaults to `'memory'`. `options` depends on the storage type.
+
+## Methods
+
+| Method | Returns | Description |
+|---|---|---|
+| `upload(options)` | `RequestHandler` | Middleware that receives the upload |
+| `setStorageType(storageType, options?)` | `void` | Replaces the storage used by this instance |
+| `getStorage()` | `multer.StorageEngine` | The current Multer storage engine |
+| `deleteFile(storageType, options)` | `Promise<void>` | Deletes a stored file |
+
+`setStorageType()` throws for an unknown type, and when `'amazons3'` or `'cloudinary'` is given no options.
+
+## `UploadOptions`
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `formats` | `mimeTypes.UploadMimeType[]` | Required | Allowed MIME types |
+| `fieldName` | `string` | `'uploadFile'` or `'uploadFiles'` | Form field |
+| `maxSize` | `number` | No limit | Largest file size in bytes |
+| `multiFile` | `boolean` | `false` | Accepts several files |
+
+## Deletion options
+
+| Storage type | Options | Description |
+|---|---|---|
+| `'disk'` | `{ path }` | A file name or the uploaded file's `path`, inside a folder this instance uses |
+| `'amazons3'` | `{ Bucket, key }` | Uses this instance's S3 client, or a default one |
+| `'cloudinary'` | `{ public_id }` | Uses this instance's Cloudinary settings |
+| `'memory'` | None | Throws an error |
+
+## Types
+
+`storage.StorageType` is `'memory' | 'disk' | 'amazons3' | 'cloudinary'`.
+
+| Type | Description |
+|---|---|
+| `storage.DiskStorageOptions` | Multer's disk storage options |
+| `storage.S3StorageTypeOptions` | `S3ClientConfig` plus `bucket`, `acl` and credential options |
+| `storage.CloudinaryStorageTypeOptions` | Cloudinary `ConfigOptions` plus `folder` |
+| `storage.StorageTypeConfiguration` | Any of the storage option types |
+| `storage.DeletionOptions` | `DiskDeleteOption`, `S3DeleteOption` or `CloudinaryDeleteOption` |
+
+`mimeTypes.UploadMimeType` is the union of these MIME types:
+
+| Group | MIME types |
+|---|---|
+| Text | `text/plain`, `text/csv`, `application/javascript`, `application/json`, `application/xml` |
+| Document | `application/pdf`, `application/msword`, `application/vnd.ms-excel`, `application/vnd.ms-powerpoint` |
+| Image | `image/jpeg`, `image/png`, `image/gif`, `image/svg+xml` |
+| Audio | `audio/mpeg`, `audio/wav`, `audio/ogg` |
+| Video | `video/mp4`, `video/webm`, `video/ogg` |
+| Archive | `application/zip` |
+| Application | `application/octet-stream`, `application/xhtml+xml` |
+
+## Request properties
+
+| Property | Description |
+|---|---|
+| `req.file` | The single uploaded file |
+| `req.files` | The uploaded files when `multiFile` is `true` |
+| `req.fileValidationError` | The `Error` from a failed upload |
+
+See [Storage](/docs/v2/storage) for the properties each storage adds.

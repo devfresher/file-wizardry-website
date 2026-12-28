@@ -1,0 +1,152 @@
+---
+title: Getting started
+description: Install File Wizardry, create an upload route and send it a file with curl.
+section: Getting started
+order: 2
+---
+
+## Requirements
+
+- Node.js 22 or later
+- Express 4 or 5
+- TypeScript 5.0 or later, if you use TypeScript
+
+`multer` is the only runtime dependency. Type declarations are included.
+
+## Installation
+
+```sh
+npm install express express-file-wizardry
+```
+
+Memory and disk storage need nothing else. Cloud storage needs the provider's SDK:
+
+| Storage | Also install |
+|---|---|
+| [Amazon S3](/docs/storage/s3) | `@aws-sdk/client-s3`, `@aws-sdk/lib-storage` |
+| [Cloudinary](/docs/storage/cloudinary) | `cloudinary` |
+| [Azure Blob Storage](/docs/storage/azure) | `@azure/storage-blob` |
+
+## Quickstart
+
+This server accepts one image and saves it in a `private-uploads` folder.
+
+```ts title="server.ts"
+import express, { type ErrorRequestHandler } from 'express';
+import { createUploader, disk, UploadError } from 'express-file-wizardry';
+
+const app = express();
+
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.status(201).json({
+    key: file.key,
+    type: file.mimetype,
+    size: file.size,
+  });
+});
+
+const onError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof UploadError)) return next(error);
+  res.status(error.status).json({
+    error: error.message,
+    code: error.errorCode,
+  });
+};
+app.use(onError);
+
+app.listen(3000, () => console.log('Listening on http://localhost:3000'));
+```
+
+1. `createUploader` chooses where files are stored. Without `storage`, files stay in [memory](/docs/storage/memory).
+2. `upload.single` creates middleware for the `avatar` form field. `accept` is required on every rule.
+3. `avatar.get(req)` returns the stored file inside your handler.
+4. The error handler turns a failed upload into a JSON response.
+
+Compile `server.ts` with your usual TypeScript setup and start the server.
+
+## Try it with curl
+
+Send an image from your machine. The name before `=` must match the field name.
+
+```sh
+curl -F "avatar=@photo.png" http://localhost:3000/avatar
+```
+
+A successful response looks like this:
+
+```json
+{
+  "key": "3f2a8c1e-6b7d-4e90-a1b2-c3d4e5f60718.png",
+  "type": "image/png",
+  "size": 48213
+}
+```
+
+The file is saved as `private-uploads/` followed by `key`. The folder is created on the first upload.
+
+Now send something that is not an image:
+
+```sh
+curl -F "avatar=@server.ts" http://localhost:3000/avatar
+```
+
+```json
+{
+  "error": "This type of file is not allowed.",
+  "code": "TYPE_NOT_ALLOWED"
+}
+```
+
+## CommonJS
+
+The package also loads with `require`:
+
+```js title="server.js"
+const express = require('express');
+const { createUploader, disk } = require('express-file-wizardry');
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.status(201).json({ key: file.key, type: file.mimetype });
+});
+
+app.listen(3000);
+```
+
+Load cloud adapters the same way, for example `require('express-file-wizardry/s3')`.
+
+## Before production
+
+<Callout type="warning" title="Authenticate before the upload">
+
+The quickstart accepts uploads from anyone. Put your authentication middleware before the upload middleware, and keep the upload folder out of anything served by `express.static()`.
+
+</Callout>
+
+```ts
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  res.status(201).json({ key: avatar.get(req).key });
+});
+```
+
+## Next steps
+
+- [Use with AI agents](/docs/ai-agents) gives a coding agent the rules for adding uploads.
+- [Upload configuration](/docs/guides/upload-configuration) explains the options available to you.
+- [File validation](/docs/guides/file-validation) covers which file types you can accept.
+- [Security](/docs/security) lists what your application still needs to handle.
+- [Troubleshooting](/docs/guides/troubleshooting) helps if an upload does not behave as expected.

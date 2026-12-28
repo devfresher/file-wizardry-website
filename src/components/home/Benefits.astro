@@ -1,0 +1,29 @@
+---
+import Icon from '../ui/Icon.astro';
+import type { IconName } from '../ui/icons';
+import Section from '../ui/Section.astro';
+
+const benefits: { icon: IconName; title: string; text: string }[] = [
+  { icon: 'bolt', title: 'Simplicity', text: 'Describe what a field accepts and get a validated, stored file back.' },
+  { icon: 'layers', title: 'Flexibility', text: 'Switch between memory, disk and cloud storage without rewriting your route.' },
+  { icon: 'shield', title: 'Reliability', text: 'Failed uploads go to your error handler, and files stored by that request are removed.' },
+  { icon: 'code', title: 'Developer experience', text: 'TypeScript infers the shape of each result from your rules and storage.' },
+  { icon: 'puzzle', title: 'Extensibility', text: 'Add your own storage adapter or file type when the built-in ones do not fit.' },
+];
+---
+
+<Section id="benefits" eyebrow="Why File Wizardry" title="Less upload code to write and maintain." class="pt-0 md:pt-0">
+  <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+    {
+      benefits.map(({ icon, title, text }, index) => (
+        <div class:list={['rounded-xl border border-line bg-surface p-6', index < 2 ? 'lg:col-span-3' : 'lg:col-span-2', index === 4 && 'sm:col-span-2']}>
+          <span class="inline-flex size-9 items-center justify-center rounded-lg bg-accent-soft text-on-accent-soft">
+            <Icon name={icon} />
+          </span>
+          <h3 class="mt-4 text-lg tracking-normal">{title}</h3>
+          <p class="mt-1.5 text-muted">{text}</p>
+        </div>
+      ))
+    }
+  </div>
+</Section>

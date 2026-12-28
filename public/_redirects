@@ -1,0 +1,7 @@
+# Shortcuts for common paths. Add permanent redirects here when a page moves.
+/documentation /docs 301
+/docs/guides /docs/guides/upload-configuration 301
+/docs/storage /docs/storage/memory 301
+/docs/migrate /docs/migrate/multer 301
+/sitemap.xml /sitemap-index.xml 301
+/feed /rss.xml 301

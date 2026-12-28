@@ -1,0 +1,32 @@
+---
+import Section from '../ui/Section.astro';
+
+const tasks = [
+  ['Parse the multipart body', 'Receive files and text fields from the request.'],
+  ['Check what the file really is', 'A file name and MIME type are only what the client claims.'],
+  ['Limit size and count', 'Stop oversized or excessive uploads early.'],
+  ['Name files safely', 'Keep client file names out of your storage paths.'],
+  ['Wire up storage', 'Each provider has its own SDK and conventions.'],
+  ['Clean up failures', 'Remove anything stored when part of an upload fails.'],
+];
+---
+
+<Section
+  id="problem"
+  eyebrow="The problem"
+  title="An upload route is more than parsing a form."
+  intro="Most teams rebuild the same checklist for every project. File Wizardry handles these pieces in one place."
+  class="border-t border-line"
+>
+  <ol class="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-3">
+    {
+      tasks.map(([title, text], index) => (
+        <li class="bg-bg p-6">
+          <span class="font-mono text-xs text-accent">{String(index + 1).padStart(2, '0')}</span>
+          <h3 class="mt-2 text-base tracking-normal">{title}</h3>
+          <p class="mt-1 text-sm text-muted">{text}</p>
+        </li>
+      ))
+    }
+  </ol>
+</Section>

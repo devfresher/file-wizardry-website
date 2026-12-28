@@ -1,0 +1,60 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+  headings: MarkdownHeading[];
+}
+
+const items = Astro.props.headings.filter(({ depth }) => depth === 2 || depth === 3);
+---
+
+{
+  items.length > 1 && (
+    <nav aria-label="On this page" data-toc>
+      <p class="mb-3 font-mono text-xs font-medium tracking-wide text-muted uppercase">On this page</p>
+      <ul class="space-y-1 border-l border-line text-sm">
+        {items.map(({ slug, text, depth }) => (
+          <li>
+            <a
+              href={`#${slug}`}
+              class:list={[
+                '-ml-px block border-l border-transparent py-1 text-muted transition-colors hover:text-fg aria-[current=true]:border-accent aria-[current=true]:text-fg',
+                depth === 3 ? 'pl-6' : 'pl-3',
+              ]}
+            >
+              {text}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-toc] a')];
+  const targets = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+  const update = () => {
+    let active = 0;
+    targets.forEach((target, index) => {
+      if (target && target.getBoundingClientRect().top < 140) active = index;
+    });
+    links.forEach((link, index) => link.setAttribute('aria-current', String(index === active)));
+  };
+  if (links.length) {
+    let queued = false;
+    addEventListener(
+      'scroll',
+      () => {
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(() => {
+          queued = false;
+          update();
+        });
+      },
+      { passive: true },
+    );
+    update();
+  }
+</script>

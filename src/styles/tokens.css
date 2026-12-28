@@ -1,0 +1,112 @@
+/* File Wizardry design tokens. Dark is the default theme. */
+:root {
+  --brand-ink: #0b0d20;
+  --brand-violet: #7c3aed;
+  --brand-violet-bright: #a855f7;
+  --brand-lavender: #a78bfa;
+  --brand-white: #f8fafc;
+}
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: var(--brand-ink);
+  --surface: #151833;
+  --surface-hover: #1e2140;
+  --code-bg: #07081a;
+  --text: var(--brand-white);
+  --text-muted: #a1a1b5;
+  --accent: var(--brand-lavender);
+  --accent-soft: rgb(167 139 250 / 0.12);
+  --on-accent-soft: #c4b5fd;
+  --primary: var(--brand-violet);
+  --primary-hover: #6d28d9;
+  --on-primary: #ffffff;
+  --border: #2a2d4d;
+  --border-strong: #6b6f8a;
+  --success: #34d399;
+  --danger: #f87171;
+  --warning: #fbbf24;
+  --glow: rgb(124 58 237 / 0.28);
+  --shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  --logo-file: var(--brand-white);
+  --logo-wizardry: var(--brand-violet-bright);
+  --logo-tagline: #b4b6cc;
+  --logo-r1-from: #9333ea;
+  --logo-r1-to: var(--brand-violet-bright);
+  --logo-r2-from: var(--brand-lavender);
+  --logo-r2-to: #c4b5fd;
+  --logo-f1-from: #4c1d95;
+  --logo-f1-to: #6d28d9;
+  --logo-f2-from: #5b21b6;
+  --logo-f2-to: var(--brand-violet);
+  --logo-t-from: #8b3cf0;
+  --logo-t-to: var(--brand-violet-bright);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: var(--brand-white);
+  --surface: #ffffff;
+  --surface-hover: #f1f5f9;
+  --code-bg: #f1f5f9;
+  --text: var(--brand-ink);
+  --text-muted: #4b5563;
+  --accent: var(--brand-violet);
+  --accent-soft: rgb(124 58 237 / 0.08);
+  --on-accent-soft: #6d28d9;
+  --primary: var(--brand-violet);
+  --primary-hover: #6d28d9;
+  --on-primary: #ffffff;
+  --border: #e2e8f0;
+  --border-strong: #64748b;
+  --success: #047857;
+  --danger: #b91c1c;
+  --warning: #b45309;
+  --glow: rgb(124 58 237 / 0.12);
+  --shadow: 0 12px 40px rgb(11 13 32 / 0.08);
+  --logo-file: var(--brand-ink);
+  --logo-wizardry: var(--brand-violet);
+  --logo-tagline: #4b4e6a;
+  --logo-r1-from: var(--brand-violet);
+  --logo-r1-to: var(--brand-violet-bright);
+  --logo-r2-from: #8b5cf6;
+  --logo-r2-to: var(--brand-lavender);
+  --logo-f1-from: #3b0f8c;
+  --logo-f1-to: #5b21b6;
+  --logo-f2-from: #4c1d95;
+  --logo-f2-to: #6d28d9;
+  --logo-t-from: var(--brand-violet);
+  --logo-t-to: var(--brand-violet-bright);
+}
+
+:root {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  --text-display: clamp(2.5rem, 6vw, 4.5rem);
+  --text-h1: 2.25rem;
+  --text-h2: 1.5rem;
+  --text-h3: 1.125rem;
+  --text-body: 1rem;
+  --text-small: 0.875rem;
+  --text-code: 0.875rem;
+
+  --radius-control: 6px;
+  --radius-card: 12px;
+
+  --width-page: 72rem;
+  --width-prose: 46rem;
+  --width-docs: 90rem;
+
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+  }
+}

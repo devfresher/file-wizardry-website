@@ -1,0 +1,38 @@
+---
+import Icon from '../ui/Icon.astro';
+import Section from '../ui/Section.astro';
+
+const providers = [
+  { name: 'Memory', call: 'memory()', text: 'Keep files as a Buffer for processing.', href: '/docs/storage/memory' },
+  { name: 'Disk', call: 'disk()', text: 'Save files to a private folder.', href: '/docs/storage/disk' },
+  { name: 'Amazon S3', call: 's3()', text: 'Stream to S3 or a compatible service.', href: '/docs/storage/s3' },
+  { name: 'Cloudinary', call: 'cloudinary()', text: 'Store images, video and raw files.', href: '/docs/storage/cloudinary' },
+  { name: 'Azure Blob Storage', call: 'azure()', text: 'Stream to a blob container.', href: '/docs/storage/azure' },
+  { name: 'Custom', call: 'StorageAdapter', text: 'Write store and remove for anything else.', href: '/docs/storage/custom' },
+];
+---
+
+<Section
+  id="storage"
+  eyebrow="Storage"
+  title="One interface for wherever files live."
+  intro="Cloud SDKs are optional, so you only install the one you use."
+  class="border-t border-line"
+>
+  <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    {
+      providers.map(({ name, call, text, href }) => (
+        <li>
+          <a href={href} class="group flex h-full flex-col rounded-xl border border-line bg-surface p-5 transition-colors hover:border-accent">
+            <div class="flex items-center justify-between">
+              <h3 class="text-base tracking-normal">{name}</h3>
+              <Icon name="arrow" size={16} class="text-muted transition-transform group-hover:translate-x-0.5 group-hover:text-accent" />
+            </div>
+            <p class="mt-1 flex-1 text-sm text-muted">{text}</p>
+            <code class="mt-4 text-xs text-accent">{call}</code>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</Section>

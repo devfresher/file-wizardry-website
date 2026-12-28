@@ -1,0 +1,58 @@
+{
+  "name": "file-wizardry-website",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "node scripts/generate-llms.mjs && astro dev",
+    "build": "node scripts/generate-llms.mjs && astro build && pagefind --site dist",
+    "preview": "astro preview",
+    "check": "astro check",
+    "check:examples": "node scripts/check-examples.mjs",
+    "test": "vitest run --project unit",
+    "test:build": "vitest run --project build",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@astrojs/mdx": "^8.2.1",
+    "@astrojs/rss": "^4.0.20",
+    "@astrojs/sitemap": "^3.7.8",
+    "@fontsource-variable/geist": "^6.0.1",
+    "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.3",
+    "tailwindcss": "^4.3.5"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/lib-storage": "^3.1197.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
+    "@playwright/test": "^1.66.1",
+    "@types/express": "^5.0.6",
+    "@types/express-fileupload": "1.5.1",
+    "@types/formidable": "3.5.1",
+    "@types/multer": "^2.3.0",
+    "@types/multer-s3": "^3.0.3",
+    "@types/node": "^22.20.8",
+    "cloudinary": "^2.12.1",
+    "express": "^5.3.0",
+    "express-file-wizardry": "3.0.0",
+    "express-file-wizardry-v2": "npm:express-file-wizardry@2.2.0",
+    "express-fileupload": "1.6.0",
+    "express-rate-limit": "^8.7.6",
+    "file-type": "22.4.0",
+    "formidable": "3.5.6",
+    "multer": "2.5.0",
+    "multer-s3": "3.0.1",
+    "pagefind": "^1.6.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}

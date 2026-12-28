@@ -1,0 +1,89 @@
+---
+title: Memory
+description: Keep uploaded files in memory as a buffer so your handler can read them straight away. Memory is the default storage.
+section: Storage
+order: 1
+---
+
+Use memory storage when your handler processes a file during the request and has no need to keep it, such as a CSV import.
+
+## Required packages
+
+Memory storage is part of `express-file-wizardry`. You do not need any other packages.
+
+```sh
+npm install express-file-wizardry
+```
+
+## Set up memory storage
+
+`createUploader()` uses `memory()` when you leave out `storage`.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, memory } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({ storage: memory() });
+const contacts = upload.single('contacts', { accept: 'csv', maxSize: '2mb' });
+
+app.post('/contacts/import', contacts, (req, res) => {
+  const file = contacts.get(req);
+  const text = file.buffer.toString('utf8');
+  res.json({ characters: text.length, verification: file.verification });
+});
+
+app.listen(3000);
+```
+
+## Options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `maxFileSize` | `Size` | `'50mb'` | Largest `maxSize` a rule may use with this storage |
+
+`maxFileSize` is a ceiling on your rules. Each rule still has its own `maxSize`, which defaults to `'10mb'`. If a rule asks for more than `maxFileSize`, creating the middleware throws a `TypeError`. Unknown options are ignored at runtime, so a misspelt `maxFileSize` leaves the default in place.
+
+```ts
+const upload = createUploader({ storage: memory({ maxFileSize: '100mb' }) });
+const archive = upload.single('archive', {
+  accept: 'archive',
+  maxSize: '80mb',
+});
+```
+
+## Returned properties
+
+Besides the [standard file metadata](/docs/guides/file-metadata), each file has:
+
+| Property | Type | Description |
+|---|---|---|
+| `buffer` | `Buffer` | The complete content of the file |
+
+## Behaviour
+
+- Nothing is written anywhere. The buffer lives as long as your code holds a reference to it.
+- `upload.remove()` does nothing for memory storage.
+- Two files may share a key. Memory storage does not check whether a key is already in use.
+- You can use memory storage for one route of an uploader that otherwise stores files elsewhere, through the `storage` route option.
+
+<Callout type="warning" title="Watch total memory use">
+
+Every file in a request is held in memory at the same time. An `array` field with the default `maxFiles` of 10 and `maxSize` of `'10mb'` can hold 100 MB for one request. Set `maxTotalSize` on the route, or move larger uploads to [disk](/docs/storage/disk) or cloud storage.
+
+</Callout>
+
+```ts
+const upload = createUploader();
+const photos = upload.array(
+  'photos',
+  { accept: 'image', maxSize: '5mb', maxFiles: 10 },
+  { maxTotalSize: '20mb' },
+);
+```
+
+## Next steps
+
+- [Disk storage](/docs/storage/disk) to keep files on the server
+- [Upload configuration](/docs/guides/upload-configuration) for route options
+- [Security](/docs/security) before you parse uploaded content

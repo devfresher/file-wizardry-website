@@ -1,0 +1,36 @@
+---
+import Icon from './Icon.astro';
+import type { IconName } from './icons';
+
+interface Props {
+  href: string;
+  variant?: 'primary' | 'secondary' | 'ghost';
+  icon?: IconName;
+  trailingIcon?: IconName;
+  size?: 'sm' | 'md';
+  class?: string;
+}
+
+const { href, variant = 'primary', icon, trailingIcon, size = 'md', class: className } = Astro.props;
+
+const variants = {
+  primary: 'bg-primary text-on-primary hover:bg-primary-hover',
+  secondary: 'border border-line-strong text-fg hover:bg-surface-hover',
+  ghost: 'text-muted hover:text-fg hover:bg-surface-hover',
+};
+const sizes = { sm: 'h-9 px-3 text-sm', md: 'h-11 px-5 text-[0.95rem]' };
+---
+
+<a
+  href={href}
+  class:list={[
+    'inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors',
+    variants[variant],
+    sizes[size],
+    className,
+  ]}
+>
+  {icon && <Icon name={icon} />}
+  <slot />
+  {trailingIcon && <Icon name={trailingIcon} size={16} />}
+</a>

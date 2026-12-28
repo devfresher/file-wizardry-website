@@ -1,0 +1,119 @@
+---
+title: Cloudinary
+description: Store uploaded files in Cloudinary. Images, video and audio go to their media types and everything else is stored as a raw file.
+section: Storage
+order: 4
+---
+
+Use Cloudinary storage when you want your uploads in a Cloudinary account. You configure the Cloudinary SDK yourself, and File Wizardry never changes that configuration.
+
+## Required packages
+
+Install `cloudinary` `^2.7.0`.
+
+```sh
+npm install express-file-wizardry cloudinary
+```
+
+Import the adapter from `express-file-wizardry/cloudinary`.
+
+## Set up Cloudinary storage
+
+```ts title="server.ts"
+import { v2 as client } from 'cloudinary';
+import express from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { cloudinary } from 'express-file-wizardry/cloudinary';
+
+client.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  secure: true,
+});
+
+const app = express();
+const upload = createUploader({
+  storage: cloudinary({ client }),
+  key: ({ id }) => `avatars/${id}`,
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', avatar, (req, res) => {
+  const { key, url } = avatar.get(req);
+  // Save key. You need it to delete the file later.
+  res.status(201).json({ key, url });
+});
+
+app.listen(3000);
+```
+
+The SDK can also read your account from the `CLOUDINARY_URL` environment variable.
+
+## Options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `client` | Cloudinary `v2` | Required | The configured `v2` export of `cloudinary` |
+| `access` | `'public' \| 'authenticated'` | `'public'` | Whether files are publicly reachable or need a signed URL |
+| `overwrite` | `boolean` | `false` | Lets a file replace an existing one with the same public ID |
+| `params` | `UploadApiOptions` | `{}` | Extra Cloudinary upload options applied to every file |
+
+`params` cannot contain `public_id`, `resource_type`, `type`, `overwrite`, `async`, `unsigned`, `content_range` or `x_unique_upload_id`. The same values are used for every file stored by that adapter.
+
+```ts
+const storage = cloudinary({
+  client: cloudinaryClient,
+  params: { folder: 'team', tags: ['avatar'] },
+});
+```
+
+## Returned properties
+
+Besides the [standard file metadata](/docs/guides/file-metadata), each file has:
+
+| Property | Type | Description |
+|---|---|---|
+| `publicId` | `string` | The public ID Cloudinary assigned |
+| `resourceType` | `'image' \| 'video' \| 'raw'` | The Cloudinary resource type |
+| `url` | `string` | The HTTPS URL. Only present with `access: 'public'` |
+
+## Choose who can open files
+
+With the default `'public'` access, anyone who has the URL can open the file. Default keys are random, which makes URLs hard to guess. A predictable custom key makes them predictable too.
+
+With `access: 'authenticated'`, files open only through URLs you sign with the Cloudinary SDK, and there is no `url` property.
+
+```ts
+const storage = cloudinary({
+  client: cloudinaryClient,
+  access: 'authenticated',
+});
+```
+
+## Keys and deletion
+
+The stored `key` has the form `resourceType/deliveryType/publicId`, for example `image/upload/avatars/0b9c…`. The delivery type is `upload` for public files and `authenticated` otherwise.
+
+Pass this full `key` to `upload.remove()`. Passing only the `publicId` throws a `TypeError`. Deletion also asks Cloudinary to invalidate cached copies.
+
+The public ID is derived from your key:
+
+- The characters `?`, `&`, `#`, `%`, `<`, `>` and `+` are replaced with `_`.
+- For images and videos, a trailing extension that matches `file.extension` is dropped, because Cloudinary adds it to the URL. Raw files keep their extension.
+- Options in `params`, such as `folder`, can change the final public ID.
+
+## Behaviour
+
+- Files whose `mimetype` starts with `image/` are stored as `image`, `audio/` and `video/` as `video`, and everything else, including PDFs, as `raw`.
+- Content is buffered in parts of 6 to 20 MB, sized from the rule's `maxSize`, and sent one part at a time. Each part is collected in memory before it is sent, and a file smaller than one part is collected whole.
+- The client's file name is not sent to Cloudinary.
+- An existing public ID makes the upload fail with `STORAGE_FAILED` unless `overwrite` is `true`. With `overwrite: true`, a later failure in the same request removes the new file and the old one is lost.
+- Cloudinary refuses some files itself, such as `.bin` and empty files. It may also block delivery of PDF and ZIP files until you allow that in its security settings.
+- Cloudinary storage does not mark files as downloads. If you serve Cloudinary from your own domain, do not accept HTML, SVG or XML there.
+
+## Next steps
+
+- [File management](/docs/guides/file-management) for keys and deletion
+- [Security](/docs/security) for serving uploads safely
+- [Migrate from multer-storage-cloudinary](/docs/migrate/multer-storage-cloudinary)

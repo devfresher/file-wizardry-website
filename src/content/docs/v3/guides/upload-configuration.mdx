@@ -1,0 +1,115 @@
+---
+title: Upload configuration
+description: Configure uploads at three levels, with shared uploader settings, a rule for each field and options for each route.
+section: Core concepts
+order: 1
+---
+
+Create one uploader for the settings your routes share, then describe each upload field with a rule.
+
+```ts title="uploads.ts"
+import { createUploader, disk } from 'express-file-wizardry';
+
+export const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+  key: ({ file, id }) => `uploads/${id}${file.extension}`,
+});
+
+export const avatar = upload.single('avatar', {
+  accept: ['image/png', 'image/jpeg'],
+  maxSize: '2mb',
+});
+
+export const gallery = upload.array(
+  'gallery',
+  { accept: 'image', maxFiles: 6, maxSize: '5mb' },
+  { maxTotalSize: '20mb' },
+);
+```
+
+## Create an uploader
+
+`createUploader(options?)` returns an uploader with `single`, `array`, `fields` and `remove`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `storage` | `StorageAdapter` | `memory()` | Where files are stored |
+| `key` | `KeyFn` | Random UUID plus the detected extension | Chooses the storage key for each file |
+| `onError` | `(error, req) => unknown` | None | Converts an `UploadError` into your own error |
+
+Choose storage from [Memory](/docs/storage/memory), [Disk](/docs/storage/disk), [Amazon S3](/docs/storage/s3), [Cloudinary](/docs/storage/cloudinary), [Azure Blob Storage](/docs/storage/azure) or [Custom storage](/docs/storage/custom). [File management](/docs/guides/file-management) covers keys and removal, and [Error handling](/docs/guides/error-handling) covers `onError`.
+
+## Choose a method
+
+| Method | Use it for | `.get(req)` returns |
+|---|---|---|
+| [`single`](/docs/guides/single-uploads) | One file in one field | One file |
+| [`array`](/docs/guides/multiple-uploads) | Several files in one field | An array of files |
+| [`fields`](/docs/guides/multiple-fields) | Several named fields | An object keyed by field |
+
+Each method returns an Express middleware function with a `get(req)` method. Create the middleware once and reuse it on your routes.
+
+## Define a rule
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `accept` | `Accept` | Required | Allowed file types |
+| `maxSize` | `Size` | `'10mb'` | Largest size of each file |
+| `maxFiles` | `number` | `10` for `array` | Most files in the field |
+| `optional` | `boolean` | `false` | Allows the field to have no file |
+| `allowEmpty` | `boolean` | `false` | Allows files of 0 bytes |
+| `key` | `KeyFn` | The uploader's `key` | Key function for this field only |
+
+`maxFiles` is available on `array` and `fields`. On `fields`, a rule without `maxFiles` takes one file, and adding `maxFiles` turns that field into an array. [File validation](/docs/guides/file-validation) explains `accept`, `maxSize` and `allowEmpty`.
+
+## Set route options
+
+Pass route options as the last argument of `single`, `array` or `fields`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `maxTotalSize` | `Size` | Sum of `maxSize × maxFiles` for every field, plus 1 MB | Largest size of the whole request |
+| `storage` | `StorageAdapter` | The uploader's storage | Storage for this route only |
+
+For example, an `array` route with default limits allows 10 × 10 MB + 1 MB, which is 101 MB. Set `maxTotalSize` when that is more than you want.
+
+```ts
+const preview = upload.single(
+  'preview',
+  { accept: 'image', maxSize: '1mb' },
+  { storage: memory() },
+);
+
+app.post('/preview', requireUser, preview, (req, res) => {
+  const file = preview.get(req);
+  res.json({ bytes: file.buffer.length });
+});
+```
+
+The result type follows the route's storage. To delete a file from a route with its own storage, pass the file object to `upload.remove(file)`.
+
+## Write sizes
+
+`maxSize` and `maxTotalSize` accept a number of bytes or a string with `b`, `kb`, `mb` or `gb`. One KB is 1,024 bytes.
+
+```ts
+upload.single('logo', { accept: 'image', maxSize: '500kb' });
+upload.single('icon', { accept: 'image', maxSize: 256 * 1024 });
+```
+
+A file exactly at `maxSize` is accepted. With memory storage, a rule whose `maxSize` is above 50 MB is refused unless you raise `memory({ maxFileSize })`.
+
+## Catch configuration mistakes early
+
+Unknown options and invalid values on `createUploader`, rules and route options throw a `TypeError` when you create the uploader or middleware. A misspelt limit therefore stops your app at startup instead of being ignored. `memory()`, `disk()` and `defineFileType()` ignore unknown options at runtime, so check their spelling.
+
+## Request handling
+
+- The request must be `multipart/form-data`. Other content types are accepted with no files only when every field is optional.
+- Earlier middleware must not have read the request body.
+- Text fields are available in `req.body` after the upload middleware has run.
+
+## Next steps
+
+- [Single uploads](/docs/guides/single-uploads)
+- [API reference](/docs/api-reference)

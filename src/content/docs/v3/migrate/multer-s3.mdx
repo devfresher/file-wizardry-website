@@ -1,0 +1,143 @@
+---
+title: From multer-s3
+description: Replace multer-s3 3.0.1 with the File Wizardry 3.0.0 S3 adapter, with an option mapping and the behaviour that changes.
+section: Migrate
+order: 3
+---
+
+Moving from multer-s3 replaces both the storage engine and the Multer middleware around it. This page covers the S3 side. For the Multer side, see [From Multer](/docs/migrate/multer).
+
+Using a coding agent? [Copy the migration prompt](/docs/ai-agents?task=multer-s3) for this move.
+
+```sh
+npm install express-file-wizardry @aws-sdk/client-s3 @aws-sdk/lib-storage
+```
+
+Both AWS packages need to be `^3.635.0`.
+
+## Before: multer-s3
+
+```ts check=other library="multer-s3 3.0.1 example" title="before.ts"
+import { randomUUID } from 'node:crypto';
+import { S3Client } from '@aws-sdk/client-s3';
+import express from 'express';
+import multer from 'multer';
+import multerS3 from 'multer-s3';
+
+const app = express();
+const client = new S3Client({ region: 'eu-west-1' });
+const upload = multer({
+  storage: multerS3({
+    s3: client,
+    bucket: 'my-uploads',
+    contentType: multerS3.AUTO_CONTENT_TYPE,
+    cacheControl: 'max-age=3600',
+    metadata: (_req, _file, cb) => cb(null, { source: 'gallery' }),
+    key: (_req, _file, cb) => cb(null, `photos/${randomUUID()}`),
+  }),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
+
+app.post('/photos', upload.array('photos', 3), (req, res) => {
+  const files = req.files as Express.MulterS3.File[];
+  res.json(files.map((file) => ({ key: file.key, url: file.location })));
+});
+
+app.listen(3000);
+```
+
+## After: File Wizardry
+
+```ts title="after.ts"
+import { S3Client } from '@aws-sdk/client-s3';
+import express, { type RequestHandler } from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { s3 } from 'express-file-wizardry/s3';
+
+const app = express();
+// Replace with your own authentication.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+const client = new S3Client({ region: 'eu-west-1' });
+const upload = createUploader({
+  storage: s3({
+    client,
+    bucket: 'my-uploads',
+    params: {
+      CacheControl: 'max-age=3600',
+      Metadata: { source: 'gallery' },
+    },
+  }),
+  key: ({ file, id }) => `photos/${id}${file.extension}`,
+});
+const photos = upload.array('photos', {
+  accept: 'image',
+  maxFiles: 3,
+  maxSize: '10mb',
+});
+
+app.post('/photos', requireUser, photos, (req, res) => {
+  const files = photos.get(req);
+  res.json(files.map((file) => ({ key: file.key, bucket: file.bucket })));
+});
+
+app.listen(3000);
+```
+
+## Option mapping
+
+| multer-s3 | File Wizardry |
+|---|---|
+| `multerS3(options)` | `s3(options)` from `express-file-wizardry/s3` |
+| `s3` | `client` |
+| `bucket` | `bucket`, a string only |
+| `key` | `key` on the uploader or the rule |
+| `acl` | `params.ACL` |
+| `contentType`, `AUTO_CONTENT_TYPE` | Always the detected `mimetype` |
+| `metadata` | `params.Metadata` |
+| `cacheControl` | `params.CacheControl` |
+| `contentDisposition` | `params.ContentDisposition` |
+| `contentEncoding` | `params.ContentEncoding` |
+| `storageClass` | `params.StorageClass` |
+| `serverSideEncryption` | `params.ServerSideEncryption` |
+| `sseKmsKeyId` | `params.SSEKMSKeyId` |
+
+`params` is static for every file of an adapter. If a value only varies by route, pass a separate adapter in the route's `storage` option.
+
+## File properties
+
+| multer-s3 | File Wizardry |
+|---|---|
+| `key`, `bucket`, `etag` | `key`, `bucket`, `etag` (`etag` is optional) |
+| `size` | `size`, counted as the file is received |
+| `contentType` | `mimetype` |
+| `location`, `acl`, `metadata`, `storageClass`, `versionId` and the other S3 settings | Not returned |
+
+## Behaviour changes
+
+- **No ACL is sent by default.** multer-s3 sends `private`. Objects stay private unless the bucket or `params` say otherwise.
+- **Existing keys are refused.** The adapter uses a conditional write and fails with `STORAGE_FAILED` when the key exists. Set `overwrite: true` to replace objects, or when an S3-compatible service lacks conditional writes.
+- **Content type is always detected.** You cannot set `ContentType` in `params`.
+- **Some files are stored as downloads.** Everything except images other than SVG, audio, video, PDFs and plain text gets `Content-Disposition: attachment`.
+- **No storage class is sent by default.** multer-s3 sends `STANDARD`.
+- **No URL is returned.** Use your S3 client with `bucket` and `key` to read or share a file.
+- **Default keys include an extension.** multer-s3 uses random hex without one.
+- **S3 errors are wrapped.** They arrive as `STORAGE_FAILED` with the original error in `cause`.
+
+<Callout type="warning" title="Fixed keys and overwrite">
+
+If you used fixed keys to replace files, you need `overwrite: true`. When a later part of the same request fails, cleanup removes the new object and the old one is lost.
+
+</Callout>
+
+## Next steps
+
+- [Amazon S3 storage](/docs/storage/s3)
+- [File management](/docs/guides/file-management)
+- [multer-s3 comparison](/docs/compare/multer-s3)

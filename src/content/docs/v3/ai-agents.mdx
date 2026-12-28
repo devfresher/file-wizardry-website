@@ -1,0 +1,46 @@
+---
+title: Use with AI agents
+description: Give a coding agent the File Wizardry 3.0.0 rules it needs to add file uploads or migrate an existing app.
+section: Getting started
+order: 3
+---
+
+Coding agents may know the older v2 API or guess at options. These resources give an agent the v3 rules for a new upload route or a migration.
+
+## Copy a prompt
+
+Choose what you want to do, copy the prompt and paste it into your agent while it has your project open.
+
+<AgentPrompts />
+
+Each prompt pins version 3.0.0 and asks the agent to confirm anything unclear before it writes code. Migration prompts cover File Wizardry v2, Multer, multer-s3, multer-storage-cloudinary, express-fileupload and formidable.
+
+## Install the skill
+
+The skill is a single `SKILL.md` file with the core API, storage options, error codes and migration steps. Save it in your project's skills folder so your agent can load it when it works on uploads.
+
+For Cursor:
+
+```sh
+mkdir -p .cursor/skills/file-wizardry
+curl -fsSL https://filewizardry.pages.dev/agents/file-wizardry/SKILL.md -o .cursor/skills/file-wizardry/SKILL.md
+```
+
+For Claude Code, use `.claude/skills/file-wizardry/SKILL.md`. Other tools that support agent skills have their own folder. You can also [read the skill](/agents/file-wizardry/SKILL.md) directly.
+
+Run the command again after a new release to update it.
+
+## Share a single page
+
+Every v3 docs page has a **Copy as Markdown** button. Use it when the agent only needs one topic, such as [Amazon S3](/docs/storage/s3).
+
+## Read all the documentation
+
+- [`/llms.txt`](/llms.txt) lists every docs page with a short summary.
+- [`/llms-full.txt`](/llms-full.txt) contains the full text of the v3 documentation.
+
+<Callout type="warning" title="Review what the agent writes">
+
+These resources reduce guesswork, but an agent can still make mistakes. Check the allowed file types, the limits and the authentication on every upload route before you deploy. [Security](/docs/security) lists what your app must handle.
+
+</Callout>

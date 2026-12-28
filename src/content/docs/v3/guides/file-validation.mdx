@@ -1,0 +1,176 @@
+---
+title: File validation
+description: Choose which file types and sizes a field accepts, and understand how File Wizardry checks file content.
+section: Core concepts
+order: 5
+---
+
+Each rule says which types it accepts and how large a file may be. File Wizardry inspects the start of every file before storing it.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+
+const report = upload.single('report', {
+  accept: ['pdf', '.docx', 'text/plain'],
+  maxSize: '15mb',
+});
+
+app.post('/reports', report, (req, res) => {
+  const { key, mimetype, verification } = report.get(req);
+  res.status(201).json({ key, mimetype, verification });
+});
+
+app.listen(3000);
+```
+
+## Choose accepted types
+
+`accept` is required. It takes one item or a list that mixes:
+
+- presets such as `'image'`
+- extensions such as `'.docx'`
+- MIME types such as `'image/png'`
+- wildcards such as `'image/*'`
+- custom types from `defineFileType()`
+
+A wildcard matches the types File Wizardry already knows in that group. List exact types for anything else.
+
+## Presets
+
+| Preset | Extensions |
+|---|---|
+| `image` | `.jpg` `.jpeg` `.jfif` `.png` `.gif` `.webp` `.avif` `.heic` `.heif` `.bmp` `.tif` `.tiff` |
+| `video` | `.mp4` `.m4v` `.mov` `.qt` `.webm` `.mkv` `.avi` `.ogv` `.3gp` `.mpg` `.mpeg` |
+| `audio` | `.mp3` `.wav` `.ogg` `.oga` `.opus` `.m4a` `.weba` `.webm` `.aac` `.flac` `.aiff` `.aif` |
+| `document` | `.pdf` `.docx` `.pptx` `.odt` `.odp` `.rtf` `.txt` |
+| `spreadsheet` | `.xlsx` `.ods` |
+| `archive` | `.zip` `.gz` `.tgz` `.tar` `.7z` `.rar` `.bz2` `.xz` |
+| `csv` | `.csv` |
+| `pdf` | `.pdf` |
+
+ICO, EPUB, Markdown and JSON are recognised but belong to no preset. Name them to accept them, for example `accept: ['.json', '.md']`.
+
+## Opt-in types
+
+Presets and wildcards leave out types that commonly carry scripts, macros or programs:
+
+- SVG, HTML, XML, JavaScript and CSS
+- legacy Office files (`.doc`, `.xls`, `.ppt`) and macro-enabled Office files (`.docm`, `.xlsm`, `.pptm`)
+- executables and scripts (`.exe`, `.dll`, `.elf`, `.so`, `.dylib`, `.sh`, `.jar`, `.apk`)
+
+You can allow one by naming it:
+
+```ts
+const artwork = upload.single('artwork', { accept: ['image', '.svg'] });
+```
+
+PDFs can contain scripts and OpenDocument files can contain macros, even though they are in presets. If that matters, list only the types you need. See [Security](/docs/security) before serving SVG or HTML.
+
+## How content is checked
+
+File Wizardry examines the first 4,100 bytes of each file. A custom `matches` function can receive more, as [described below](#define-a-custom-type). The client's file name and MIME type only help choose between types that look alike.
+
+- If the content identifies an accepted type, the file is stored as that type. A PNG named `report.pdf` is stored as a PNG when you accept images.
+- If the content identifies a type you do not accept, the upload fails with `TYPE_NOT_ALLOWED`.
+- If the label names an accepted type but the content matches nothing known, the upload fails with `TYPE_MISMATCH`.
+
+Each stored file has a `verification` level:
+
+| Level | Meaning | Examples |
+|---|---|---|
+| `signature` | The bytes identify this type | PNG, PDF, MP4 |
+| `container` | The bytes fit a shared format, and the label decides the exact type or a riskier variant could not be ruled out | Legacy `.doc`, OpenDocument, some Office files |
+| `heuristic` | The content is consistent with a type that has no signature | CSV, plain text |
+| `none` | The content was not checked against this type | Unknown types, empty files |
+
+<Callout type="warning">
+
+A `signature` result only describes the start of the file. A valid file can still carry harmful content, so scan uploads that other people will open.
+
+</Callout>
+
+### Text files
+
+Text types such as CSV, plain text, Markdown and JSON are chosen from the client's label once the content looks like text. A `.csv` file is accepted even when the browser labels it as an Excel file or an unknown type.
+
+A text file that starts like HTML, SVG, XML or a script is rejected unless you accept that type. Text checks are the weakest: JavaScript, or HTML that begins after a line of ordinary text, can pass as `.txt` or `.csv`.
+
+### Require a verification level
+
+```ts
+const scan = upload.single('scan', { accept: ['image', 'pdf'] });
+
+app.post('/scans', requireUser, scan, async (req, res) => {
+  const file = scan.get(req);
+  if (file.verification !== 'signature') {
+    await upload.remove(file);
+    res.status(415).json({ error: 'This file could not be verified.' });
+    return;
+  }
+  res.status(201).json({ key: file.key });
+});
+```
+
+This also refuses every text and OpenDocument file, and some valid Office files.
+
+## Limit size and empty files
+
+`maxSize` defaults to `'10mb'` per file. Larger files fail with `FILE_TOO_LARGE`. Use the `maxTotalSize` route option to cap the whole request.
+
+Files of 0 bytes fail with `FILE_EMPTY` unless you set `allowEmpty: true`. An allowed empty file is matched by its label and reported with `verification: 'none'`.
+
+## Accept unknown types
+
+You can list an extension or MIME type that File Wizardry does not know:
+
+```ts
+const drawing = upload.single('drawing', { accept: '.dwg' });
+```
+
+Only the label is compared, and `verification` is `'none'`. Content recognised as another type, such as an executable, is still rejected. An unknown extension is reported as `application/octet-stream`, and an unknown MIME type has an empty `extension`.
+
+## Define a custom type
+
+Use `defineFileType()` to check the content of a type yourself.
+
+```ts
+const glb = defineFileType({
+  name: 'glb',
+  mime: 'model/gltf-binary',
+  extensions: ['.glb'],
+  matches: (head) =>
+    head.length >= 12 &&
+    head.toString('latin1', 0, 4) === 'glTF' &&
+    head.readUInt32LE(4) === 2,
+});
+
+const model = upload.single('model', { accept: glb, maxSize: '50mb' });
+```
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `name` | `string` | Required | Name of the type |
+| `mime` | `string` | Required | MIME type reported for the file |
+| `extensions` | `string[]` | Required | Extensions with the dot. The first is used for stored files |
+| `aliases` | `string[]` | `[]` | Other MIME types clients send for this type |
+| `matches` | `(head: Buffer) => boolean` | None | Checks the start of the file |
+
+`head` is the whole file when it is shorter than 4,100 bytes. Otherwise it is at least 4,100 bytes, often around 64 KB, and its length varies between requests, so look only at the bytes you need. `matches` must return a boolean synchronously. A match is accepted as `signature` whatever the label says, so keep the check strict. Without `matches`, the type is matched by label and reported as `'none'`.
+
+`defineFileType()` ignores unknown options at runtime. A misspelt `matches` leaves the type without a content check.
+
+## Accept every file
+
+`accept: 'any'` on its own allows every file, including opt-in types. Recognised files keep their detected type, unlabelled text is reported as `text/plain`, and anything else is `application/octet-stream` with `verification: 'none'`.
+
+## Next steps
+
+- [File metadata](/docs/guides/file-metadata)
+- [Error handling](/docs/guides/error-handling)
+- [Security](/docs/security)

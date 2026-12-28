@@ -1,0 +1,26 @@
+---
+import { getStarted } from '../../config/navigation';
+import InstallCommand from '../code/InstallCommand.astro';
+import Button from '../ui/Button.astro';
+---
+
+<section aria-labelledby="cta-title" class="cta relative overflow-hidden border-t border-line py-20 md:py-28">
+  <div class="container-page relative flex flex-col items-center text-center">
+    <h2 id="cta-title" class="max-w-2xl text-3xl leading-tight md:text-5xl">Add your first upload route.</h2>
+    <p class="mt-4 text-lg text-muted">Install the package and follow the quickstart.</p>
+    <div class="mt-8 flex max-w-full flex-col items-center gap-3 sm:flex-row">
+      <InstallCommand />
+      <Button href={getStarted.href} trailingIcon="arrow">{getStarted.label}</Button>
+    </div>
+  </div>
+</section>
+
+<style>
+  .cta::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(50% 70% at 50% 100%, var(--glow), transparent 70%);
+    pointer-events: none;
+  }
+</style>

@@ -1,0 +1,39 @@
+---
+import errors from '../../../examples/v3/home/errors.ts?raw';
+import fields from '../../../examples/v3/home/fields.ts?raw';
+import CodeTabs from '../code/CodeTabs.astro';
+import Section from '../ui/Section.astro';
+
+const points = [
+  { title: 'Typed results', text: ['', 'cover', ' is one file and ', 'attachments', ' is an array, inferred from the rules you wrote.'] },
+  { title: 'Errors with status codes', text: ['Every ', 'UploadError', ' carries an HTTP status and a stable ', 'errorCode', '.'] },
+  { title: 'Mistakes caught at startup', text: ['Unknown or invalid options on ', 'createUploader', ' and its rules throw when your app starts.'] },
+];
+---
+
+<Section id="developer-experience" eyebrow="Developer experience" title="An API that tells you what you have." class="border-t border-line">
+  <div class="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
+    <ul class="space-y-6">
+      {
+        points.map(({ title, text }) => (
+          <li class="border-l-2 border-accent pl-4">
+            <h3 class="text-base tracking-normal">{title}</h3>
+            <p class="mt-1 text-muted">
+              {text.map((part, index) => (index % 2 ? <code class="inline-code">{part}</code> : part))}
+            </p>
+          </li>
+        ))
+      }
+    </ul>
+    <div class="min-w-0">
+      <CodeTabs
+        id="dx"
+        label="Examples"
+        tabs={[
+          { id: 'fields', label: 'articles.ts', code: fields },
+          { id: 'errors', label: 'errors.ts', code: errors },
+        ]}
+      />
+    </div>
+  </div>
+</Section>

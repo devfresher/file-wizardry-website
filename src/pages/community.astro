@@ -1,0 +1,98 @@
+---
+import CodeBlock from '../components/code/CodeBlock.astro';
+import PageHeader from '../components/layout/PageHeader.astro';
+import Button from '../components/ui/Button.astro';
+import Icon from '../components/ui/Icon.astro';
+import type { IconName } from '../components/ui/icons';
+import { site } from '../config/site';
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const repo = site.github;
+const actions: { icon: IconName; title: string; text: string; href: string; label: string }[] = [
+  { icon: 'bug', title: 'Report a bug', text: 'Include the package version, the storage you use and the smallest code that shows the problem.', href: `${repo}/issues/new`, label: 'Open an issue' },
+  { icon: 'message', title: 'Suggest a feature', text: 'Describe the upload you are trying to build and what is missing.', href: `${repo}/issues/new`, label: 'Start a request' },
+  { icon: 'branch', title: 'Contribute code', text: 'Fork the repository, add tests for your change and open a pull request.', href: `${repo}/blob/main/CONTRIBUTING.md`, label: 'Read the contributing guide' },
+  { icon: 'shield', title: 'Report a vulnerability', text: 'Please report security problems privately instead of opening a public issue.', href: `${repo}/security/advisories/new`, label: 'Open a private advisory' },
+];
+
+const setup = `git clone ${repo}.git
+cd express-file-wizardry
+npm ci
+npm test
+npm run lint
+npm run format:check`;
+
+const folders = [
+  ['src/uploader', 'createUploader and the Express middleware'],
+  ['src/request', 'Parsing, limits, storing and cleanup for one upload'],
+  ['src/rules', 'Checking and preparing the rule of each field'],
+  ['src/file-types', 'Known types, presets and accept'],
+  ['src/storage', 'The storage adapters'],
+  ['src/testing', 'Tests for custom storage adapters'],
+];
+---
+
+<BaseLayout title="Community" description="Report bugs, suggest features and contribute to File Wizardry.">
+  <PageHeader eyebrow="Community" title="Help shape File Wizardry." intro="File Wizardry is open source under the MIT License. Bug reports, ideas and pull requests are welcome.">
+    <div class="mt-8 flex flex-wrap gap-3">
+      <Button href={repo} icon="github">View on GitHub</Button>
+      <Button href={`${repo}/issues`} variant="secondary">Browse open issues</Button>
+    </div>
+  </PageHeader>
+
+  <div class="container-page space-y-16 py-10 md:py-14">
+    <ul class="grid gap-4 sm:grid-cols-2">
+      {
+        actions.map(({ icon, title, text, href, label }) => (
+          <li class="relative flex flex-col rounded-xl border border-line bg-surface p-6 transition-colors hover:border-accent">
+            <Icon name={icon} size={22} class="text-accent" />
+            <h2 class="mt-4 text-lg">{title}</h2>
+            <p class="mt-2 flex-1 text-muted">{text}</p>
+            <a href={href} class="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent after:absolute after:inset-0 after:rounded-xl">
+              {label}<Icon name="arrow" size={14} />
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+
+    <section aria-labelledby="contribute" class="grid gap-8 lg:grid-cols-2">
+      <div class="min-w-0">
+        <h2 id="contribute" class="text-2xl">Make your first contribution</h2>
+        <p class="mt-3 text-muted">
+          Run the checks locally before you open a pull request. Changes go to <code class="inline-code">main</code>, and fixes for version 2 go to <code class="inline-code">2.x</code>.
+          S3 and Azure changes also need <code class="inline-code">npm run test:storage</code>, which uses Docker.
+        </p>
+        <CodeBlock code={setup} lang="sh" title="Terminal" class="mt-6" />
+      </div>
+      <div class="min-w-0">
+        <h3 class="text-lg">Where things are</h3>
+        <dl class="mt-4 divide-y divide-line rounded-xl border border-line">
+          {
+            folders.map(([folder, text]) => (
+              <div class="grid gap-1 px-4 py-3 sm:grid-cols-[9rem_1fr]">
+                <dt class="font-mono text-sm"><a href={`${repo}/tree/main/${folder}`} class="text-accent hover:underline">{folder}</a></dt>
+                <dd class="text-sm text-muted">{text}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </section>
+
+    <section aria-labelledby="conduct" class="grid gap-4 md:grid-cols-2">
+      <div class="rounded-xl border border-line p-6">
+        <h2 id="conduct" class="flex items-center gap-2 text-lg"><Icon name="heart" class="text-accent" />Code of conduct</h2>
+        <p class="mt-2 text-muted">
+          The project follows the Contributor Covenant in every project space. Read the <a href={`${repo}/blob/main/CODE_OF_CONDUCT.md`} class="text-accent underline underline-offset-4">code of conduct</a>.
+        </p>
+      </div>
+      <div class="rounded-xl border border-line p-6">
+        <h2 class="flex items-center gap-2 text-lg"><Icon name="shield" class="text-accent" />Supported versions</h2>
+        <p class="mt-2 text-muted">
+          Version 3 receives security fixes. Version 2 receives them until six months after 3.0.0. See the <a href={`${repo}/blob/main/SECURITY.md`} class="text-accent underline underline-offset-4">security policy</a>.
+        </p>
+      </div>
+    </section>
+  </div>
+</BaseLayout>

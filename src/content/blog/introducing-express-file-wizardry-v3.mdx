@@ -1,0 +1,235 @@
+---
+title: Introducing express-file-wizardry v3.0.0
+description: Version 3.0.0 rewrites express-file-wizardry with a typed upload API, content checks, default limits and errors that reach your Express error handler.
+publishedAt: 2026-12-28
+author: Usman Soliu
+category: Product updates
+tags: [release, v3]
+draft: false
+related: [/docs/getting-started, /docs/migration-v3]
+---
+
+`express-file-wizardry` 3.0.0 is available on npm. This release is a rewrite with a new API, so if you use 2.x, read the [migration guide](/docs/migration-v3) before you upgrade.
+
+File Wizardry is an upload toolkit for Express.js, built on Multer. It receives a `multipart/form-data` request, checks each file against rules you declare, stores it and hands the result to your route. Version 3 changes how you set that up and what happens when an upload fails.
+
+```sh
+npm install express-file-wizardry
+```
+
+You need Node.js 22 or later and Express 4 or 5. If you use TypeScript, you need 5.0 or later.
+
+## Why the API changed
+
+The 2.2.0 release left several behaviours in place because changing them would have broken working apps:
+
+- The route still ran after a failed upload, so every handler had to check `req.fileValidationError`.
+- A multi-file request with no files was accepted.
+- `formats` checked the MIME type the client claimed.
+- File names with non-English characters were garbled in `originalname`.
+- There was no size limit unless you set one.
+
+Version 3 addresses these with a new API. The [migration notes in the package repository](https://github.com/devfresher/express-file-wizardry/blob/72044279511535c90e544803c51b6c732487663a/docs/migration-v3.md) put it plainly: the old API could not be made safe without breaking apps anyway.
+
+## A route in v3
+
+You create an uploader once, give each route a rule, and read the stored file with `.get(req)`.
+
+```ts title="server.ts"
+import express, { type ErrorRequestHandler } from 'express';
+import { createUploader, disk, UploadError } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+
+const avatar = upload.single('avatar', {
+  accept: ['image/jpeg', 'image/png'],
+  maxSize: '5mb',
+});
+
+app.post('/avatar', avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.status(201).json({
+    key: file.key,
+    type: file.mimetype,
+    size: file.size,
+  });
+});
+
+const handleUploadError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof UploadError)) return next(error);
+  if (error.status >= 500) console.error(error, error.cause);
+  res.status(error.status).json({
+    error: error.message,
+    code: error.errorCode,
+    field: error.field,
+  });
+};
+app.use(handleUploadError);
+
+app.listen(3000);
+```
+
+The handler for `/avatar` only runs once a JPEG or PNG of at most 5 MB has been stored. Because the uploader uses disk storage, TypeScript knows that `file` also has a `path`.
+
+Here is the same route in 2.2.0 for comparison:
+
+```ts check=v2
+const uploader = new FileWizardry('disk', { destination: 'uploads' });
+
+app.post(
+  '/avatar',
+  uploader.upload({
+    formats: ['image/jpeg', 'image/png'],
+    fieldName: 'avatar',
+    maxSize: 5 * 1024 * 1024,
+  }),
+  (req, res) => {
+    if (req.fileValidationError) {
+      res.status(400).json({ error: req.fileValidationError.message });
+      return;
+    }
+    res.status(201).json({ file: req.file?.filename });
+  },
+);
+```
+
+## One file, several files or several fields
+
+An uploader has three ways to describe a route:
+
+```ts
+const photos = upload.array('photos', { accept: 'image', maxFiles: 5 });
+
+app.post('/photos', photos, (req, res) => {
+  res.json(photos.get(req).map((file) => file.key));
+});
+
+const article = upload.fields({
+  cover: { accept: 'image', maxSize: '5mb' },
+  attachments: {
+    accept: ['pdf', '.docx'],
+    maxFiles: 10,
+    optional: true,
+  },
+});
+
+app.post('/articles', article, (req, res) => {
+  const { cover, attachments } = article.get(req);
+  res.json({
+    title: req.body.title,
+    cover: cover.key,
+    attachments: attachments.map((file) => file.key),
+  });
+});
+```
+
+- `single` gives you one file.
+- `array` gives you a list of files from one field.
+- `fields` gives you an object keyed by field. A field with `maxFiles` is a list, and any other field is one file.
+
+Text fields arrive in `req.body`. `req.file` and `req.files` are still filled in, without `filename`, `destination` or `encoding`, and they are typed without `@types/multer`. The guides for [single uploads](/docs/guides/single-uploads), [multiple uploads](/docs/guides/multiple-uploads) and [multiple fields](/docs/guides/multiple-fields) cover each case.
+
+## Limits are on by default
+
+| Option | Default | What it controls |
+|---|---|---|
+| `accept` | Required | The file types you allow |
+| `maxSize` | `'10mb'` | The largest size of each file |
+| `maxFiles` | `10` for `array` | The most files in one field. A `fields` rule without it takes one file |
+| `optional` | `false` | Whether the file may be left out |
+| `allowEmpty` | `false` | Whether a 0-byte file is allowed |
+
+A route can also cap the whole request with `maxTotalSize`. By default that is the sum of every field's `maxSize` multiplied by its file count, plus 1 MB for text fields. Unknown or invalid options on `createUploader`, rules and routes throw when your app starts, so a misspelt limit cannot be ignored silently. `memory()`, `disk()` and `defineFileType()` ignore unknown options at runtime.
+
+These limits apply to each request. Your app still needs rate limiting and any per-user quotas.
+
+## Content is checked before storage
+
+File Wizardry inspects the first 4,100 bytes of each file before passing it to storage. The client's file name and MIME type only help choose between types that look alike. A PNG named `report.pdf` is refused on a PDF-only route, and stored as a PNG on a route that accepts images.
+
+`accept` takes presets such as `'image'` and `'document'`, extensions such as `'.docx'`, MIME types and wildcards such as `'image/*'`, and custom types made with `defineFileType()`. Presets and wildcards leave out types often used to carry scripts, macros or programs, such as SVG, HTML and macro-enabled Office files. You can allow one of those by naming it.
+
+Each file reports how its type was established in `verification`:
+
+| Value | Meaning |
+|---|---|
+| `signature` | The bytes identify this type |
+| `container` | The bytes fit a shared format, and the label decides the exact type or a riskier variant could not be ruled out |
+| `heuristic` | The content is consistent with a type that has no signature, such as CSV |
+| `none` | The content was not checked against this type |
+
+A matching format only tells you that the start of the file looks right. A valid PDF can contain scripts, and text types are the weakest check. See [file validation](/docs/guides/file-validation) for the details.
+
+## Failures go to your error handler
+
+A failed upload is passed to your Express error handler as an `UploadError`, and the route handler does not run. Each error has an HTTP `status` and a stable `errorCode`, such as `FILE_TOO_LARGE` with 413 or `TYPE_NOT_ALLOWED` with 415.
+
+There is no `code` property, because some Express error handlers treat `code` as the HTTP status. If your handler reads a different field, convert the error with the uploader's `onError` option.
+
+If any part of the upload fails or the client disconnects during it, files already stored by that request are removed. If that cleanup fails, the problems are recorded in `cleanupErrors`. Files are not removed when your own handler later rejects the request, so call `upload.remove(file)` yourself in that case.
+
+The [error handling guide](/docs/guides/error-handling) lists every code.
+
+## Storage is modular
+
+`multer` is now the only runtime dependency. Memory and disk storage are included, and you install a cloud SDK only when you use it.
+
+| Storage | Import from | Also install |
+|---|---|---|
+| [Memory](/docs/storage/memory) and [disk](/docs/storage/disk) | `express-file-wizardry` | Nothing |
+| [Amazon S3](/docs/storage/s3) | `express-file-wizardry/s3` | `@aws-sdk/client-s3`, `@aws-sdk/lib-storage` |
+| [Cloudinary](/docs/storage/cloudinary) | `express-file-wizardry/cloudinary` | `cloudinary` 2.7 or later |
+| [Azure Blob Storage](/docs/storage/azure) | `express-file-wizardry/azure` | `@azure/storage-blob` |
+
+Azure Blob Storage is new in this release. You pass in a container client that you have already configured:
+
+```ts
+import { BlobServiceClient } from '@azure/storage-blob';
+import { createUploader } from 'express-file-wizardry';
+import { azure } from 'express-file-wizardry/azure';
+
+const service = BlobServiceClient.fromConnectionString(
+  process.env.AZURE_STORAGE_CONNECTION_STRING ?? '',
+);
+const upload = createUploader({
+  storage: azure({ container: service.getContainerClient('my-uploads') }),
+});
+```
+
+A few storage behaviours are worth knowing:
+
+- **S3** files are private by default. Version 2 made them public. Files you stored with 2.x keep their existing access.
+- **S3 and Azure** store files with `Content-Disposition: attachment`, except for images other than SVG, audio, video, PDFs and plain text. Disk and Cloudinary do not add this header.
+- **Cloudinary** stores images as images, audio and video as video, and PDFs and other documents as raw files. Files are public to anyone with the URL unless you set `access: 'authenticated'`.
+- **Custom storage** is an adapter with a name and two functions, `store` and `remove`. The [custom storage guide](/docs/storage/custom) shows a minimal one.
+
+Every stored file has a `key`. Save it, and pass it to `upload.remove(key)` to delete the file later. By default the key is a random UUID followed by the detected extension.
+
+## What your app still handles
+
+File Wizardry checks, limits and stores uploads. It does not authenticate users, limit how often they upload, protect against CSRF or scan for malware. Put authentication before the upload middleware, and read the [security guide](/docs/security) before you serve uploaded files to other people.
+
+## Upgrading from 2.x
+
+<Callout type="warning" title="Remove fileValidationError checks">
+
+`req.fileValidationError` is never set in v3. Handle failures in your Express error handler instead.
+
+</Callout>
+
+The main changes to plan for are:
+
+1. Replace `new FileWizardry()` and `upload()` with `createUploader()` and `single`, `array` or `fields`.
+2. Install the cloud SDK for your storage separately.
+3. Set `maxSize` and `maxFiles` if the defaults are too small for your routes.
+4. Use `optional: true` on routes that may receive no files.
+5. Review how you serve S3 files, since new ones are private.
+
+The [v3 migration guide](/docs/migration-v3) maps each option and file property. If you need more time, version 2 remains available with `npm install express-file-wizardry@2` and receives security fixes for six months after this release. You can still read the [v2 documentation](/docs/v2).
+
+## Next steps
+
+Start with [Getting started](/docs/getting-started), browse the [examples](/examples), or read the full [changelog](/changelog). You can report bugs and suggest changes through the [community page](/community).

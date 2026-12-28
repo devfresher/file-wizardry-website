@@ -1,0 +1,80 @@
+---
+title: Custom storage
+description: Send uploaded files to any destination by writing a storage adapter with a name, a store function and a remove function.
+section: Storage
+order: 6
+---
+
+Write a custom adapter when none of the built-in storage options fits, for example to keep small files in a database or forward them to an internal service. Your adapter receives each file after its type has been checked, and File Wizardry handles request parsing, limits and cleanup around it.
+
+## Required packages
+
+Custom adapters need only `express-file-wizardry`. Add whatever client library your destination requires.
+
+```sh
+npm install express-file-wizardry
+```
+
+## Write a minimal adapter
+
+This adapter keeps files in a `Map`. Replace the `Map` calls with your own storage client.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, type StorageAdapter } from 'express-file-wizardry';
+
+const files = new Map<string, Buffer>();
+
+const mapStorage: StorageAdapter<{ savedAt: Date }> = {
+  name: 'map',
+  maxFileSize: 5 * 1024 * 1024,
+
+  async store({ stream, key }) {
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    if (files.has(key)) throw new Error('The key is already in use');
+    files.set(key, Buffer.concat(chunks));
+    return { key, savedAt: new Date() };
+  },
+
+  async remove(key) {
+    files.delete(key);
+  },
+};
+
+const app = express();
+const upload = createUploader({ storage: mapStorage });
+const logo = upload.single('logo', { accept: 'image', maxSize: '1mb' });
+
+app.post('/logo', logo, (req, res) => {
+  const { key, savedAt } = logo.get(req);
+  res.status(201).json({ key, savedAt });
+});
+
+app.listen(3000);
+```
+
+## Options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `name` | `string` | Required | Identifies the adapter in setup errors |
+| `maxFileSize` | `number` | None | Largest `maxSize`, in bytes, a rule may use |
+| `store` | `(file, context) => Promise` | Required | Reads the stream and stores the file |
+| `remove` | `(key) => Promise<void>` | Required | Deletes a stored file |
+
+## Returned properties
+
+Whatever `store` returns is added to the file, alongside the [standard file metadata](/docs/guides/file-metadata). The type parameter of `StorageAdapter` describes those properties, so `.get(req)` knows about `savedAt` in the example above.
+
+## Behaviour
+
+- `store` must read the whole stream and resolve with an object that has a `key`.
+- If `store` rejects, the upload fails with `STORAGE_FAILED`, and your adapter must leave nothing behind.
+- `remove` is called to clean up files from a failed upload and when you call `upload.remove()`. It must succeed if the file is already gone.
+- A custom adapter works anywhere a built-in one does, including the `storage` route option.
+
+## Next steps
+
+- [Custom storage adapters](/docs/guides/custom-storage-adapters) covers the full contract, streaming, aborts and conformance testing
+- [Types and interfaces](/docs/api-reference/types) lists `StorageAdapter` and `IncomingFile`

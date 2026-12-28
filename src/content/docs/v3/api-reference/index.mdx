@@ -1,0 +1,366 @@
+---
+title: API reference
+description: Every function, method, option and default exported by express-file-wizardry 3.0.0 and its storage and testing subpaths.
+section: Reference
+order: 1
+---
+
+Create an uploader once, then use it to build middleware for each route. Read the stored files with the middleware's `get` method.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.status(201).json({ key: file.key, size: file.size });
+});
+
+app.listen(3000);
+```
+
+## Entry points
+
+| Import path | Exports | Also install |
+|---|---|---|
+| `express-file-wizardry` | `createUploader`, `memory`, `disk`, `defineFileType`, `UploadError` | Nothing |
+| `express-file-wizardry/s3` | `s3` | `@aws-sdk/client-s3`, `@aws-sdk/lib-storage` |
+| `express-file-wizardry/cloudinary` | `cloudinary` | `cloudinary` |
+| `express-file-wizardry/azure` | `azure` | `@azure/storage-blob` |
+| `express-file-wizardry/testing` | `adapterConformance` | Nothing |
+
+Exported types are listed in [Types and interfaces](/docs/api-reference/types).
+
+## `createUploader(options?)`
+
+Creates an `Uploader`. The `options` argument is optional.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `storage` | `StorageAdapter` | `memory()` | Where files go |
+| `key` | `KeyFn` | A random UUID followed by `file.extension` | Chooses the storage key for each file |
+| `onError` | `(error: UploadError, req: Request) => unknown` | None | Replaces an upload error with your app's own error |
+
+`onError` may be async. Only a non-null object replaces the original error. If `onError` throws an object, that object is passed on instead. Errors that are not an `UploadError` skip `onError`.
+
+Unknown options and invalid values throw a `TypeError` when the uploader is created. See [Upload configuration](/docs/guides/upload-configuration).
+
+## Uploader methods
+
+### `upload.single(field, rule, options?)`
+
+Accepts one file in `field`. `rule` is a `FileRule`. `get(req)` returns an `UploadedFile`, or `undefined` when `optional: true` and no file was sent. The file is also on `req.file`. See [Single uploads](/docs/guides/single-uploads).
+
+### `upload.array(field, rule, options?)`
+
+Accepts several files in `field`. `rule` is an `ArrayRule`. `get(req)` returns `UploadedFile[]`. The files are also on `req.files`. See [Multiple uploads](/docs/guides/multiple-uploads).
+
+### `upload.fields(rules, options?)`
+
+Accepts files from several fields. `rules` maps each field name to an `ArrayRule` and must contain at least one field. `get(req)` returns an object with one entry for each field: an array when the rule sets `maxFiles`, otherwise a single file. `req.files` holds an array for each field that received files. See [Multiple fields](/docs/guides/multiple-fields).
+
+```ts
+const article = upload.fields({
+  cover: { accept: 'image' },
+  attachments: { accept: 'pdf', maxFiles: 5, optional: true },
+});
+
+app.post('/articles', requireUser, article, (req, res) => {
+  const { cover, attachments } = article.get(req);
+  res.json({ cover: cover.key, attachments: attachments.length });
+});
+```
+
+### `upload.remove(file)`
+
+Deletes a stored file and returns `Promise<void>`. Pass a key string or an object with a `key`. It succeeds if the file is already gone.
+
+A key string is removed from the uploader's storage. The file object returned by a request is removed from the storage of the route that received it. A copy of that object uses the uploader's storage. An empty or missing key rejects with a `TypeError`. See [File management](/docs/guides/file-management).
+
+## Upload middleware
+
+`single`, `array` and `fields` return an `UploadMiddleware`. Use it as Express middleware before your handler.
+
+### `middleware.get(req)`
+
+Returns the files that this middleware received for `req`, typed from the rule and the storage adapter. It throws an `Error` if the middleware did not run for that request.
+
+Text fields from the form are in `req.body`. A request that is not `multipart/form-data` fails with `NOT_MULTIPART`, unless every field is optional, in which case it continues with no files.
+
+## Route options
+
+`single`, `array` and `fields` take an optional `RouteOptions` argument.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `maxTotalSize` | `Size` | Sum of `maxSize × maxFiles` for every field, plus 1 MB | Largest size of the whole request |
+| `storage` | `StorageAdapter` | The uploader's storage | Storage for this route only |
+
+## Rules
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `accept` | `Accept` | Required | Allowed file types |
+| `maxSize` | `Size` | `'10mb'` | Largest size of each file |
+| `maxFiles` | `number` | `10` for `array` | Most files in the field. Only for `array` and `fields`. In `fields`, a rule without it takes one file, and setting it makes the field an array |
+| `optional` | `boolean` | `false` | Allows the request to leave the file out |
+| `allowEmpty` | `boolean` | `false` | Allows files of 0 bytes |
+| `key` | `KeyFn` | The uploader's `key` | Key function for this rule |
+
+`maxFiles` must be a whole number of at least 1. A `maxSize` above the storage adapter's `maxFileSize` throws a `TypeError` at setup.
+
+### `accept`
+
+Pass one item or an array of items:
+
+- A preset: `'image'`, `'video'`, `'audio'`, `'document'`, `'spreadsheet'`, `'archive'`, `'csv'` or `'pdf'`.
+- An extension that starts with a dot, such as `'.docx'`.
+- A MIME type, such as `'image/png'`, or a wildcard, such as `'image/*'`.
+- A custom type from `defineFileType()`.
+
+`accept: 'any'` on its own allows every file. `'any'` inside an array and `'*/*'` are refused. Presets and wildcards leave out opt-in types such as SVG and HTML. Unknown extensions and MIME types are matched by label only. See [File validation](/docs/guides/file-validation).
+
+### `Size`
+
+A number of bytes, or a string with the unit `b`, `kb`, `mb` or `gb`, such as `'500kb'`. 1 KB is 1,024 bytes. The value must be at least 1 byte, and fractions are rounded down.
+
+### `KeyFn`
+
+A function that receives `{ req, file, id }` and returns a string or a promise of one. `id` is a random UUID and `file` is the file's `FileMeta`.
+
+```ts
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+  key: ({ file, id }) => `invoices/${id}${file.extension}`,
+});
+```
+
+A key fails with `INVALID_KEY` if it is empty, longer than 1,024 bytes, contains control characters or a backslash, is an absolute path, has an empty path segment, or has a segment ending in a dot or a space. An `Error` thrown by a key function is passed on unchanged.
+
+## File metadata
+
+Each `UploadedFile` has these properties, plus those added by its storage.
+
+| Property | Type | Description |
+|---|---|---|
+| `key` | `string` | Identifies the file in storage |
+| `size` | `number` | Bytes received |
+| `mimetype` | `string` | Type established by File Wizardry |
+| `extension` | `string` | Extension for that type, with the dot. Empty if unknown |
+| `verification` | `Verification` | `'signature'`, `'container'`, `'heuristic'` or `'none'` |
+| `fieldname` | `string` | Form field |
+| `originalname` | `string` | Name sent by the client. Untrusted |
+| `clientMimetype` | `string` | MIME type sent by the client. Untrusted |
+
+See [File metadata](/docs/guides/file-metadata).
+
+## `memory(options?)`
+
+Keeps each file in memory and adds `buffer`. This is the default storage.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `maxFileSize` | `Size` | `'50mb'` | Largest `maxSize` a rule may use with this storage |
+
+Removing a file from memory storage does nothing. Repeated keys are allowed, and unknown options are ignored at runtime. See [Memory](/docs/storage/memory).
+
+## `disk(options)`
+
+Writes each file to a folder and adds its absolute `path`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `directory` | `string` | Required | Folder to store files in. Created if missing |
+
+Existing files are never overwritten. Keys that lead outside `directory`, including through a symbolic link, are refused. Unknown options are ignored at runtime. See [Disk](/docs/storage/disk).
+
+## `defineFileType(definition)`
+
+Describes a custom file type for `accept` and returns a frozen `FileType`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `name` | `string` | Required | Name used in setup errors |
+| `mime` | `string` | Required | MIME type reported for matching files |
+| `extensions` | `readonly string[]` | Required | At least one extension with the dot. The first is used for stored files |
+| `aliases` | `readonly string[]` | `[]` | Other MIME types clients send for this type |
+| `matches` | `(head: Buffer) => boolean` | None | Checks the start of the file |
+
+MIME types and extensions are lowercased. `head` is the whole file when it is shorter than 4,100 bytes. Otherwise it is at least 4,100 bytes, often around 64 KB, and its length varies between requests, so look only at the bytes you need. `matches` must return `true` synchronously. A match is reported as `verification: 'signature'`. Without `matches`, only the client's label is compared and the file is reported as `'none'`. Unknown options are ignored at runtime.
+
+```ts
+const glb = defineFileType({
+  name: 'glb',
+  mime: 'model/gltf-binary',
+  extensions: ['.glb'],
+  matches: (head) => head.toString('latin1', 0, 4) === 'glTF',
+});
+
+const model = upload.single('model', { accept: glb, maxSize: '50mb' });
+```
+
+## `UploadError`
+
+Failed uploads reach your Express error handler as an `UploadError`, which extends `Error`.
+
+| Property | Type | Description |
+|---|---|---|
+| `errorCode` | `UploadErrorCode` | What went wrong |
+| `status` | `number` | HTTP status |
+| `statusCode` | `number` | Same as `status` |
+| `expose` | `boolean` | `true` when `status` is below 500 |
+| `field` | `string` | Form field, when known |
+| `filename` | `string` | Client's file name, when known. Untrusted |
+| `cause` | `unknown` | Underlying error, when there is one. Do not send it to clients |
+| `cleanupErrors` | `readonly unknown[]` | Failures while removing stored files. Not enumerable |
+| `name` | `string` | Always `'UploadError'` |
+
+There is no `code` property. You can construct one with `new UploadError(errorCode, { field, filename, cause })`.
+
+| `errorCode` | Status |
+|---|---|
+| `FILE_REQUIRED`, `FILE_EMPTY`, `TOO_MANY_FILES`, `UNEXPECTED_FIELD`, `MALFORMED_BODY`, `TEXT_FIELD_LIMIT`, `REQUEST_ABORTED` | 400 |
+| `FILE_TOO_LARGE`, `REQUEST_TOO_LARGE` | 413 |
+| `NOT_MULTIPART`, `TYPE_NOT_ALLOWED`, `TYPE_MISMATCH` | 415 |
+| `INVALID_KEY`, `STORAGE_FAILED` | 500 |
+
+See [Error handling](/docs/guides/error-handling).
+
+## `s3(options)`
+
+From `express-file-wizardry/s3`. Streams files to Amazon S3 and adds `bucket` and an optional `etag`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `client` | `S3Client` | Required | Your configured S3 client |
+| `bucket` | `string` | Required | Bucket name |
+| `overwrite` | `boolean` | `false` | Lets a file replace an existing one with the same key |
+| `params` | `Partial<PutObjectCommandInput>` without reserved keys | `{}` | S3 settings applied to every file |
+
+`params` cannot contain `Bucket`, `Key`, `Body`, `ContentType`, `ContentLength` or `IfNoneMatch`. Files are private unless the bucket or `params` make them public. Compatible services are reached through the client's `endpoint`. If a service does not support conditional writes, set `overwrite: true`. See [Amazon S3](/docs/storage/s3).
+
+```ts
+const storage = s3({
+  client: s3Client,
+  bucket: 'my-uploads',
+  params: { CacheControl: 'max-age=3600' },
+});
+```
+
+## `cloudinary(options)`
+
+From `express-file-wizardry/cloudinary`. Stores files in Cloudinary and adds `publicId` and `resourceType`, plus `url` when `access` is `'public'`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `client` | Cloudinary `v2` | Required | `v2` from the `cloudinary` package, configured for your account |
+| `access` | `'public' \| 'authenticated'` | `'public'` | Who can open the file |
+| `overwrite` | `boolean` | `false` | Lets a file replace an existing one with the same key |
+| `params` | `UploadApiOptions` | `{}` | Upload options applied to every file |
+
+`params` cannot contain `public_id`, `resource_type`, `type`, `overwrite`, `async`, `unsigned`, `content_range` or `x_unique_upload_id`. Images are stored as `image`, audio and video as `video`, and everything else as `raw`. The stored `key` has the form `resourceType/deliveryType/publicId`. The client's configuration is left unchanged. See [Cloudinary](/docs/storage/cloudinary).
+
+```ts
+const storage = cloudinary({
+  client: cloudinaryClient,
+  access: 'authenticated',
+  params: { tags: ['avatar'] },
+});
+```
+
+## `azure(options)`
+
+From `express-file-wizardry/azure`. Streams files to Azure Blob Storage and adds `container` and an optional `etag`.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `container` | `AzureContainer` | Required | Your `ContainerClient` |
+| `overwrite` | `boolean` | `false` | Lets a file replace an existing one with the same key |
+| `params` | Selected `BlockBlobUploadStreamOptions` | `{}` | Azure settings applied to every file |
+
+`params` accepts only `blobHTTPHeaders`, `metadata`, `tags`, `tier`, `encryptionScope` and `customerProvidedKey`. `blobHTTPHeaders` cannot contain `blobContentType` or `blobContentMD5`. Files are private unless the container allows public access. See [Azure Blob Storage](/docs/storage/azure).
+
+```ts
+const storage = azure({
+  container,
+  params: { metadata: { source: 'form' } },
+});
+```
+
+## Shared cloud storage behaviour
+
+- `params` is the same for every file stored by that adapter.
+- With `overwrite: true`, a later failure in the same request removes the new file, and the file it replaced is lost.
+- S3 and Azure store files with `Content-Disposition: attachment`, except images other than SVG, audio, video, PDFs and plain text. A configured disposition is kept for those types, and for other types only when it is already an attachment.
+
+## Custom storage adapters
+
+Any object that implements `StorageAdapter` can be used as storage.
+
+| Member | Type | Default | Description |
+|---|---|---|---|
+| `name` | `string` | Required | Name used in error messages |
+| `maxFileSize` | `number` | No limit | Largest `maxSize` in bytes a rule may use |
+| `store` | `(file, context) => Promise<{ key: string } & Stored>` | Required | Reads the whole stream and stores the file |
+| `remove` | `(key: string) => Promise<void>` | Required | Deletes a file. Succeeds if it is already gone |
+
+See [Custom storage adapters](/docs/guides/custom-storage-adapters).
+
+## `adapterConformance(options)`
+
+From `express-file-wizardry/testing`. Returns an array of `{ name, run }` tests for a storage adapter. Each `run()` returns a promise, so any test runner can execute them.
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `adapter` | `StorageAdapter` | Required | Adapter under test |
+| `read` | `(key, stored?) => Promise<Buffer \| undefined>` | Required | Reads a file back from storage. Returns `undefined` if it does not exist |
+| `emptyFiles` | `boolean` | `true` | Set to `false` if the service refuses 0-byte files |
+
+`stored` is what `store` returned, and is absent when the file should not exist. The tests store files of up to about 11 MB and fail if a `store` call takes longer than 30 seconds.
+
+```ts title="storage.test.ts"
+import { readFile } from 'node:fs/promises';
+import { test } from 'node:test';
+import { disk } from 'express-file-wizardry';
+import { adapterConformance } from 'express-file-wizardry/testing';
+
+const tests = adapterConformance({
+  adapter: disk({ directory: 'test-uploads' }),
+  read: async (key) => {
+    try {
+      return await readFile(`test-uploads/${key}`);
+    } catch {
+      return undefined;
+    }
+  },
+});
+
+for (const { name, run } of tests) test(name, run);
+```
+
+## Fixed limits
+
+These limits apply to every upload and cannot be configured.
+
+| Limit | Value |
+|---|---|
+| Text fields | 1,000 |
+| Total size of text fields | 1 MB |
+| Text field name | 100 characters |
+| Text field nesting | 5 levels |
+| Array index in a text field name | 100 |
+| Headers in one multipart part | 50 |
+| Bytes used for built-in type detection | 4,100 |
+| Wait for storage during cleanup | 5 seconds |
+
+## Next steps
+
+- [Types and interfaces](/docs/api-reference/types) for the TypeScript definitions.
+- [Security](/docs/security) for what your app still needs to handle.
+- [Changelog](/changelog) for release notes.

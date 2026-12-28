@@ -1,0 +1,55 @@
+---
+title: Security notes and limitations
+description: The defaults and limits of version 2.2.0 that your app needs to account for.
+section: Legacy
+order: 5
+---
+
+Version 2 leaves several checks to your route. Handle them on every upload endpoint.
+
+```ts
+import express from 'express';
+import { FileWizardry } from 'express-file-wizardry';
+
+const app = express();
+const fileWizardry = new FileWizardry('disk', {
+  destination: 'private-uploads',
+});
+
+const avatar = fileWizardry.upload({
+  formats: ['image/jpeg', 'image/png'],
+  fieldName: 'avatar',
+  maxSize: 5 * 1024 * 1024,
+});
+
+// Add your authentication middleware before `avatar`.
+app.post('/avatar', avatar, (req, res) => {
+  if (req.fileValidationError) {
+    res.status(400).json({ error: req.fileValidationError.message });
+    return;
+  }
+  res.status(201).json({ name: req.file?.filename });
+});
+```
+
+## Security notes
+
+- **Check `req.fileValidationError`.** The route still runs after a failed upload.
+- **Inspect file content yourself.** `formats` only compares the MIME type the client claims.
+- **Set `maxSize`.** There is no size limit by default.
+- **Bound the whole request.** `multiFile` sets no limit on the number of files. Cap the request body size in your reverse proxy.
+- **Check for missing files.** With `multiFile: true`, a form with no files is accepted.
+- **Set the S3 ACL.** S3 defaults to `public-read`.
+- **Authenticate before uploading.** Put authentication middleware ahead of `upload()`.
+- **Serve uploads carefully.** Keep the disk folder out of `express.static()`. SVG, XML and XHTML can carry scripts if you serve them from your domain.
+
+Your app is also responsible for rate limiting, CSRF protection and malware scanning.
+
+## Limitations
+
+- Each route accepts files from one field only.
+- Empty files are accepted.
+- Stored names include the client's original file name.
+- Non-English characters in `originalname` are garbled.
+- Cloudinary uploads use Cloudinary's default image resource type.
+- Storage is shared by every route of an instance, so `setStorageType()` affects all of them.

@@ -1,0 +1,131 @@
+---
+title: From multer-storage-cloudinary
+description: Replace multer-storage-cloudinary 4.0.0 with the File Wizardry 3.0.0 Cloudinary adapter, with an option mapping and the behaviour that changes.
+section: Migrate
+order: 4
+---
+
+Moving from multer-storage-cloudinary replaces the storage engine and the Multer middleware around it. You also move to Cloudinary SDK v2. For the Multer side, see [From Multer](/docs/migrate/multer).
+
+Using a coding agent? [Copy the migration prompt](/docs/ai-agents?task=multer-storage-cloudinary) for this move.
+
+```sh
+npm install express-file-wizardry cloudinary@2
+```
+
+The `cloudinary` package must be 2.7.0 or later in the 2.x range.
+
+## Before: multer-storage-cloudinary
+
+```ts check=skip reason="multer-storage-cloudinary 4.0.0 example" title="before.ts"
+import { randomUUID } from 'node:crypto';
+import { v2 as cloudinary } from 'cloudinary';
+import express from 'express';
+import multer from 'multer';
+import { CloudinaryStorage } from 'multer-storage-cloudinary';
+
+const app = express();
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: () => ({
+    folder: 'avatars',
+    format: 'png',
+    public_id: randomUUID(),
+  }),
+});
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
+
+app.post('/avatar', upload.single('avatar'), (req, res) => {
+  res.json({ publicId: req.file?.filename, url: req.file?.path });
+});
+
+app.listen(3000);
+```
+
+## After: File Wizardry
+
+```ts title="after.ts"
+import { v2 as client } from 'cloudinary';
+import express, { type RequestHandler } from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { cloudinary } from 'express-file-wizardry/cloudinary';
+
+const app = express();
+// Replace with your own authentication.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+// The Cloudinary SDK reads CLOUDINARY_URL from the environment.
+const upload = createUploader({
+  storage: cloudinary({
+    client,
+    params: { folder: 'avatars', format: 'png' },
+  }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.json({ key: file.key, publicId: file.publicId, url: file.url });
+});
+
+app.listen(3000);
+```
+
+## Option mapping
+
+| multer-storage-cloudinary | File Wizardry |
+|---|---|
+| `new CloudinaryStorage(options)` | `cloudinary(options)` from `express-file-wizardry/cloudinary` |
+| `cloudinary` | `client` |
+| `params` | `params`, a static object |
+| `params.public_id` | `key` on the uploader or the rule |
+| `params.resource_type` | Chosen from the detected type |
+| `params.type` | `access: 'public'` or `access: 'authenticated'` |
+| `params.overwrite` | `overwrite` |
+| `params.async`, `unsigned`, `content_range`, `x_unique_upload_id` | Reserved and cannot be set |
+| Other upload parameters, such as `folder`, `format`, `tags` | The same names in `params` |
+
+## File properties
+
+| multer-storage-cloudinary | File Wizardry |
+|---|---|
+| `filename` | `publicId` |
+| `path` | `url`, present when `access` is `'public'` |
+| `size` | `size` |
+| None | `key` and `resourceType` |
+
+## Behaviour changes
+
+- **Resource type follows the content.** Images are stored as `image`, audio and video as `video`, and everything else, including PDFs, as `raw`.
+- **Every file gets a public ID from its key.** By default that is a random UUID. The extension is removed from image and video IDs.
+- **Existing public IDs are refused.** Set `overwrite: true` to replace them.
+- **`size` is the number of bytes received.** multer-storage-cloudinary reports the `bytes` value Cloudinary returns, which can differ after a transformation.
+- **Parameters cannot vary per file.** You can still put a per-file path in the `key`, such as `users/42/` followed by `id`.
+- **Access is limited to two modes.** Cloudinary's `private` delivery type is not available.
+- **Files are sent in buffered parts** of 6 to 20 MB, one at a time.
+- **Deletion uses `key`.** Save `key`, which has the form `image/upload/name`, and pass it to `upload.remove()`.
+
+If you stored public IDs from multer-storage-cloudinary, prefix them with the resource type and delivery type before passing them to `upload.remove()`:
+
+```ts
+const media = createUploader({
+  storage: cloudinary({ client: cloudinaryClient }),
+});
+const legacyPublicId = 'avatars/old-image';
+await media.remove(`image/upload/${legacyPublicId}`);
+```
+
+## Next steps
+
+- [Cloudinary storage](/docs/storage/cloudinary)
+- [File management](/docs/guides/file-management)
+- [multer-storage-cloudinary comparison](/docs/compare/multer-storage-cloudinary)

@@ -1,0 +1,87 @@
+---
+title: Usage
+description: Accept one or several files, handle failed uploads and delete stored files with version 2.
+section: Legacy
+order: 2
+---
+
+Create one `FileWizardry` instance and call `upload()` for each route.
+
+```ts title="server.ts"
+import express from 'express';
+import { FileWizardry } from 'express-file-wizardry';
+
+const app = express();
+const fileWizardry = new FileWizardry('disk', { destination: 'uploads' });
+const report = fileWizardry.upload({
+  formats: ['application/pdf'],
+  fieldName: 'report',
+  maxSize: 10 * 1024 * 1024,
+});
+
+app.post('/reports', report, (req, res) => {
+  if (req.fileValidationError) {
+    res.status(400).json({ error: req.fileValidationError.message });
+    return;
+  }
+  res.status(201).json({ name: req.file?.filename });
+});
+
+app.listen(3000);
+```
+
+## Upload options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `formats` | `mimeTypes.UploadMimeType[]` | Required | MIME types the client may claim |
+| `fieldName` | `string` | `'uploadFile'`, or `'uploadFiles'` with `multiFile` | Form field that holds the file |
+| `maxSize` | `number` | No limit | Largest size of each file in bytes |
+| `multiFile` | `boolean` | `false` | Accepts several files in the same field |
+
+A single file is on `req.file`. Text fields are on `req.body`.
+
+## Multiple files
+
+```ts
+const images = fileWizardry.upload({
+  formats: ['image/jpeg', 'image/png'],
+  fieldName: 'images',
+  maxSize: 5 * 1024 * 1024,
+  multiFile: true,
+});
+
+app.post('/images', images, (req, res) => {
+  if (req.fileValidationError) {
+    res.status(400).json({ error: req.fileValidationError.message });
+    return;
+  }
+  const files = req.files as Express.Multer.File[];
+  if (files.length === 0) {
+    res.status(400).json({ error: 'Upload at least one image.' });
+    return;
+  }
+  res.json({ count: files.length });
+});
+```
+
+A multipart form with no files is accepted when `multiFile` is `true`, so check the length yourself.
+
+## Failed uploads
+
+When an upload fails, `req.fileValidationError` holds an `Error`, `req.file` is unset and `req.files` is empty. Files already stored by that request are removed. If that cleanup fails, the error also has a `storageErrors` property.
+
+## Deleting files
+
+```ts
+const fileWizardry = new FileWizardry('disk', { destination: 'uploads' });
+
+await fileWizardry.deleteFile('disk', { path: 'saved-file-name.pdf' });
+```
+
+Await the result, because a failed deletion rejects the promise. Invalid options throw immediately. Files in memory cannot be deleted. See [API reference](/docs/v2/api-reference) for the options of each storage.
+
+## Next steps
+
+- [Storage](/docs/v2/storage) to choose where files go.
+- [Security notes and limitations](/docs/v2/security) for the checks your app needs.

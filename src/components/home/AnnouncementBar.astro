@@ -1,0 +1,13 @@
+---
+import { announcement } from '../../config/site';
+import Badge from '../ui/Badge.astro';
+import Icon from '../ui/Icon.astro';
+---
+
+<aside aria-label="Announcement" class="border-b border-line bg-surface">
+  <a href={announcement.href} class="container-page flex items-center justify-center gap-3 py-2 text-center text-sm text-muted hover:text-fg">
+    <Badge>{announcement.label}</Badge>
+    <span>{announcement.text}</span>
+    <Icon name="arrow" size={14} class="shrink-0" />
+  </a>
+</aside>

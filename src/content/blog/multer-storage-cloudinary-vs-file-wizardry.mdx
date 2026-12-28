@@ -1,0 +1,154 @@
+---
+title: Multer-Storage-Cloudinary vs File Wizardry
+description: Comparing multer-storage-cloudinary 4.0.0 with the File Wizardry 3.0.0 Cloudinary adapter for Express uploads.
+publishedAt: 2026-12-28
+author: Usman Soliu
+category: Comparisons
+tags: [multer-storage-cloudinary, cloudinary, express]
+draft: false
+related: [/docs/compare/multer-storage-cloudinary, /docs/migrate/multer-storage-cloudinary]
+---
+
+If you upload images from Express to Cloudinary, multer-storage-cloudinary is a familiar choice. It is a Multer storage engine written in TypeScript, and version 4.0.0 was released in May 2020.
+
+File Wizardry 3.0.0 includes its own Cloudinary adapter. The two make different trade-offs: multer-storage-cloudinary exposes Cloudinary's upload parameters for each file, while File Wizardry decides some of those parameters from the file's content. I maintain File Wizardry. The multer-storage-cloudinary example below uses Multer 2.5.0.
+
+## The same task in both
+
+The task is a product route that accepts up to five images of 5 MB each, stores them in a `products` folder and returns their URLs.
+
+### With multer-storage-cloudinary
+
+```ts check=skip reason="multer-storage-cloudinary 4.0.0 example" title="multer-cloudinary-server.ts"
+import { randomUUID } from 'node:crypto';
+import { v2 as cloudinary } from 'cloudinary';
+import express from 'express';
+import multer from 'multer';
+import { CloudinaryStorage } from 'multer-storage-cloudinary';
+
+const app = express();
+const storage = new CloudinaryStorage({
+  cloudinary,
+  params: () => ({
+    folder: 'products',
+    resource_type: 'image',
+    public_id: randomUUID(),
+  }),
+});
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (file.mimetype.startsWith('image/')) return cb(null, true);
+    cb(new Error('Only images are allowed'));
+  },
+});
+
+app.post('/products/images', upload.array('images', 5), (req, res) => {
+  const files = req.files as Express.Multer.File[];
+  res.status(201).json(
+    files.map((file) => ({ id: file.filename, url: file.path })),
+  );
+});
+
+app.listen(3000);
+```
+
+### With File Wizardry
+
+```ts title="file-wizardry-server.ts"
+import { v2 as client } from 'cloudinary';
+import express from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { cloudinary } from 'express-file-wizardry/cloudinary';
+
+const app = express();
+const upload = createUploader({
+  storage: cloudinary({ client, params: { folder: 'products' } }),
+});
+const images = upload.array('images', {
+  accept: 'image',
+  maxFiles: 5,
+  maxSize: '5mb',
+});
+
+app.post('/products/images', images, (req, res) => {
+  const files = images.get(req);
+  res.status(201).json(
+    files.map((file) => ({ key: file.key, url: file.url })),
+  );
+});
+
+app.listen(3000);
+```
+
+Both examples assume the Cloudinary SDK is configured through `CLOUDINARY_URL`. In production, authenticate the user before the upload middleware.
+
+## Upload handling
+
+multer-storage-cloudinary is only a storage engine. Multer parses the request, applies limits and fills `req.file` or `req.files`.
+
+File Wizardry supplies the middleware, using Multer internally. Each field has a rule, and `.get(req)` returns the stored files. See [Multer vs File Wizardry](/blog/multer-vs-file-wizardry) for that layer.
+
+## Storage
+
+The SDK versions differ. multer-storage-cloudinary 4.0.0 declares `cloudinary` `^1.21.0` as its peer dependency. File Wizardry 3.0.0 declares `cloudinary` `^2.7.0`.
+
+multer-storage-cloudinary pipes the file stream into `upload_stream`. File Wizardry buffers the file in parts of 6 to 20 MB and sends them one at a time.
+
+Resource type is the biggest behavioural difference. multer-storage-cloudinary uses Cloudinary's default unless you set `resource_type`. File Wizardry picks it from the detected type: images are `image`, audio and video are `video`, and everything else, including PDFs, is `raw`. One route can therefore accept a mix, but you cannot choose the resource type yourself.
+
+For access, multer-storage-cloudinary lets you pass any `type`. File Wizardry offers `access: 'public'`, the default, and `access: 'authenticated'`. With `'authenticated'` there is no `url`, and you sign URLs with the Cloudinary SDK.
+
+The returned data also differs. multer-storage-cloudinary reuses Multer's fields: `path` is the URL, `filename` is the public ID and `size` is the byte count Cloudinary reports. File Wizardry returns `key`, `publicId`, `resourceType` and `url`, and `size` is the number of bytes received.
+
+## Validation
+
+multer-storage-cloudinary relies on Multer's `fileFilter`, which sees the client-supplied MIME type. You can also pass Cloudinary's `allowed_formats` parameter so Cloudinary applies its own check.
+
+File Wizardry inspects the first 4,100 bytes against `accept` before uploading. The `image` preset excludes SVG unless you name it. This check only covers the start of the file and is not a malware scan.
+
+## Errors
+
+multer-storage-cloudinary forwards Cloudinary's error to Multer and then to Express. File Wizardry wraps it as `STORAGE_FAILED` with status 500 and the original error in `cause`.
+
+Duplicates are handled differently. File Wizardry sends `overwrite: false` by default and fails with `STORAGE_FAILED` when the public ID already exists. multer-storage-cloudinary leaves that to Cloudinary's defaults or your `overwrite` parameter.
+
+## Cleanup
+
+When an upload fails, Multer calls multer-storage-cloudinary's `_removeFile`, which destroys the file by public ID using Cloudinary's default resource type. If you stored the file as `video` or `raw`, or with another delivery type, that call does not pass those values.
+
+File Wizardry encodes the resource type and delivery type in `key`, such as `video/upload/clip`, and uses them when deleting. The same `key` works with `upload.remove()` later.
+
+## TypeScript
+
+Both bundle their types. multer-storage-cloudinary types its options, and the results use Multer's `Express.Multer.File`. With TypeScript 5.9, its `params` type accepts the function form used above and rejects the object form shown in its README.
+
+File Wizardry infers the result from the adapter. `url` is a `string` with public access and is absent with `'authenticated'`. `resourceType` is typed as `'image' | 'video' | 'raw'`.
+
+## Extensibility
+
+This is where multer-storage-cloudinary is more flexible. Any upload parameter can be a static value or a function of the request and file, and the whole `params` object can be a function. You can pick a transformation, folder or tag for each file.
+
+File Wizardry's `params` is static for the adapter, and `public_id`, `resource_type`, `type`, `overwrite`, `async`, `unsigned`, `content_range` and `x_unique_upload_id` are reserved. Only `key` varies per file. You can use a different adapter per route, or write a [custom storage adapter](/docs/storage/custom).
+
+## Configuration
+
+multer-storage-cloudinary needs only the configured Cloudinary object. If you omit `public_id`, Cloudinary generates one.
+
+File Wizardry also needs only the client. The public ID comes from `key`, which defaults to a random UUID. Cloudinary itself refuses some files, such as `.bin` and empty files.
+
+## When to choose multer-storage-cloudinary
+
+- Your project uses Cloudinary SDK v1.
+- You compute upload parameters for each file.
+- You need to set `resource_type` or a delivery type such as `private` yourself.
+
+## When to choose File Wizardry
+
+- You use Cloudinary SDK v2.
+- A route accepts a mix of images, video and documents.
+- You want content checks and limits configured with the upload.
+- You want cleanup and deletion to use each file's resource type.
+
+The [multer-storage-cloudinary migration guide](/docs/migrate/multer-storage-cloudinary) maps the options, and the [Cloudinary storage guide](/docs/storage/cloudinary) covers the adapter in full.

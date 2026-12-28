@@ -1,0 +1,32 @@
+---
+title: CSV import from memory
+description: Read an uploaded CSV file from memory without storing it.
+storage: Memory
+packages: []
+order: 1
+related: [/docs/storage/memory, /docs/guides/single-uploads, /docs/guides/file-validation]
+---
+
+This example uses the default memory storage to read a CSV upload of up to 2 MB from `buffer`. CSV has no file signature, so `verification` is `heuristic`, and the line split is only a placeholder for a real CSV parser.
+
+```ts title="csv-import.ts" context=none
+// A CSV file read from memory. Nothing is stored.
+import express from 'express';
+import { createUploader } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader();
+const contacts = upload.single('contacts', { accept: 'csv', maxSize: '2mb' });
+
+app.post('/contacts/import', contacts, (req, res) => {
+  const { buffer, verification } = contacts.get(req);
+  // Use a real CSV parser, such as csv-parse, if values can contain
+  // commas or line breaks.
+  const rows = buffer.toString('utf8').trim().split(/\r?\n/);
+  // CSV has no signature, so this is 'heuristic': it is text,
+  // but not proven to be valid CSV.
+  res.json({ rows: rows.length - 1, verification });
+});
+
+app.listen(process.env.PORT ?? 3000);
+```

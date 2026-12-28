@@ -1,0 +1,11 @@
+---
+import { serialiseJsonLd, type JsonLdNode } from '../../lib/seo';
+
+interface Props {
+  data: JsonLdNode | JsonLdNode[];
+}
+
+const nodes = [Astro.props.data].flat();
+---
+
+<script is:inline type="application/ld+json" set:html={serialiseJsonLd(nodes)} />

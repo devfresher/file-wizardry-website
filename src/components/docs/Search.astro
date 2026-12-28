@@ -1,0 +1,51 @@
+---
+import Icon from '../ui/Icon.astro';
+---
+
+<dialog
+  id="search-dialog"
+  aria-label="Search documentation"
+  class="m-auto mt-[10vh] w-[min(40rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-surface p-0 text-fg shadow-[var(--shadow)] backdrop:bg-black/60"
+>
+  <div class="flex items-center gap-3 border-b border-line px-4 has-[input:focus-visible]:border-accent">
+    <Icon name="search" class="shrink-0 text-muted" />
+    <input
+      type="search"
+      data-search-input
+      aria-label="Search terms"
+      aria-controls="search-results"
+      placeholder="Search the documentation"
+      autocomplete="off"
+      spellcheck="false"
+      class="h-14 min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted"
+    />
+    <span data-search-version class="font-mono text-xs text-muted"></span>
+    <button type="button" data-search-close aria-label="Close search" class="inline-flex size-8 items-center justify-center rounded-md text-muted hover:bg-surface-hover hover:text-fg">
+      <Icon name="x" size={16} />
+    </button>
+  </div>
+  <p data-search-status role="status" class="px-4 py-3 text-sm text-muted empty:hidden"></p>
+  <ul id="search-results" data-search-results class="max-h-[60vh] overflow-y-auto p-2 empty:hidden"></ul>
+</dialog>
+
+<style is:global>
+  [data-search-results] a {
+    display: block;
+    padding: 0.75rem;
+    border-radius: var(--radius-control);
+  }
+  [data-search-results] a:hover,
+  [data-search-results] a:focus {
+    background: var(--surface-hover);
+  }
+  [data-search-results] mark {
+    background: var(--accent-soft);
+    color: var(--on-accent-soft);
+    border-radius: 2px;
+  }
+</style>
+
+<script>
+  import { initSearch } from '../../lib/search';
+  initSearch();
+</script>

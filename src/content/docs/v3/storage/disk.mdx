@@ -1,0 +1,81 @@
+---
+title: Disk
+description: Stream uploaded files into a folder on the server. Disk storage never replaces an existing file and keeps every file inside that folder.
+section: Storage
+order: 2
+---
+
+Use disk storage to keep files on the machine that runs your app. Files are written as they arrive, so large uploads do not have to fit in memory.
+
+## Required packages
+
+Disk storage is part of `express-file-wizardry`. You do not need any other packages.
+
+```sh
+npm install express-file-wizardry
+```
+
+## Set up disk storage
+
+```ts title="server.ts"
+import path from 'node:path';
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const directory = path.resolve('private-uploads');
+const upload = createUploader({ storage: disk({ directory }) });
+const contracts = upload.array('contracts', {
+  accept: 'pdf',
+  maxFiles: 5,
+  maxSize: '20mb',
+});
+
+app.post('/contracts', contracts, (req, res) => {
+  const files = contracts.get(req);
+  // Keep file.path on the server and give clients the key.
+  res.status(201).json(files.map(({ key, size }) => ({ key, size })));
+});
+
+app.listen(3000);
+```
+
+<Callout type="warning" title="Choose a private folder">
+
+Do not store uploads in a folder that your app serves with `express.static()` or runs code from.
+
+</Callout>
+
+## Options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `directory` | `string` | Required | Folder to store files in. A relative path is resolved from the current working directory |
+
+Unknown options are ignored at runtime.
+
+## Returned properties
+
+Besides the [standard file metadata](/docs/guides/file-metadata), each file has:
+
+| Property | Type | Description |
+|---|---|---|
+| `path` | `string` | Absolute path of the stored file |
+
+## Behaviour
+
+- The folder, and any subfolders named in a key, are created when a file is stored. New folders use mode `0o700` and new files use mode `0o600`.
+- A key such as `invoices/2026/report.pdf` becomes a path under `directory`. See [File management](/docs/guides/file-management) for choosing keys.
+- Existing files are never overwritten. If a file with the same key exists, the upload fails with `STORAGE_FAILED` and the existing file is left alone. Disk storage has no `overwrite` option.
+- Keys that lead outside `directory`, directly or through a symbolic link, are rejected.
+- On Windows, keys with characters or device names that Windows treats specially are also rejected.
+- A partly written file is removed if the upload fails.
+- `upload.remove(key)` deletes the file. It also checks that the key stays inside `directory`.
+
+Disk storage does not add any download headers. Serve files from a route that checks access and sets `X-Content-Type-Options: nosniff`, as shown in [File management](/docs/guides/file-management).
+
+## Next steps
+
+- [File management](/docs/guides/file-management) to organise, serve and delete files
+- [Security](/docs/security) for serving uploads safely
+- [Amazon S3](/docs/storage/s3) for object storage

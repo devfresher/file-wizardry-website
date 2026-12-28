@@ -1,0 +1,20 @@
+---
+import { site } from '../../config/site';
+import Button from '../ui/Button.astro';
+---
+
+<section aria-labelledby="community-title" class="pb-16 md:pb-24">
+  <div class="container-page">
+    <div class="flex flex-col gap-6 rounded-2xl border border-line bg-surface p-8 md:flex-row md:items-center md:justify-between md:p-10">
+      <div class="max-w-xl">
+        <p class="eyebrow mb-3">Open source</p>
+        <h2 id="community-title" class="text-2xl md:text-3xl">Free, MIT licensed and open to contributions.</h2>
+        <p class="mt-3 text-muted">Read the source, report a bug or suggest an improvement on GitHub.</p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <Button href={site.github} variant="secondary" icon="github">GitHub</Button>
+        <Button href="/community" variant="ghost" trailingIcon="arrow">Community</Button>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,134 @@
+---
+title: From express-fileupload
+description: Move from express-fileupload 1.6.0 to File Wizardry 3.0.0, with an option mapping and the behaviour that changes.
+section: Migrate
+order: 5
+---
+
+express-fileupload is usually mounted for the whole app, and each handler saves its files. With File Wizardry, you add middleware to each upload route and the file is already stored when the handler runs. You need Node.js 22 or later.
+
+Using a coding agent? [Copy the migration prompt](/docs/ai-agents?task=express-fileupload) for this move.
+
+```sh
+npm install express-file-wizardry
+```
+
+## Before: express-fileupload
+
+```ts check=other library="express-fileupload 1.6.0 example" title="before.ts"
+import { randomUUID } from 'node:crypto';
+import express from 'express';
+import fileUpload, { type UploadedFile } from 'express-fileupload';
+
+const app = express();
+app.use(
+  fileUpload({
+    limits: { fileSize: 5 * 1024 * 1024 },
+    abortOnLimit: true,
+    createParentPath: true,
+  }),
+);
+
+app.post('/avatar', async (req, res, next) => {
+  const file = req.files?.avatar as UploadedFile | undefined;
+  if (!file) {
+    res.status(400).json({ error: 'A file is required' });
+    return;
+  }
+  if (!file.mimetype.startsWith('image/')) {
+    res.status(415).json({ error: 'Only images are allowed' });
+    return;
+  }
+  const name = randomUUID();
+  try {
+    await file.mv(`private-uploads/${name}`);
+    res.json({ name, size: file.size });
+  } catch (error) {
+    next(error);
+  }
+});
+
+app.listen(3000);
+```
+
+## After: File Wizardry
+
+```ts title="after.ts"
+import express, { type RequestHandler } from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+// Replace with your own authentication.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  const file = avatar.get(req);
+  res.json({ key: file.key, size: file.size });
+});
+
+app.listen(3000);
+```
+
+Remove `app.use(fileUpload())` before adding File Wizardry. If it still runs first, the body has already been read and File Wizardry fails with `MALFORMED_BODY`.
+
+## Option mapping
+
+| express-fileupload | File Wizardry |
+|---|---|
+| `app.use(fileUpload(options))` | `createUploader()` and middleware on each route |
+| Default in-memory handling | `memory()`, the default |
+| `useTempFiles`, `tempFileDir` | `disk({ directory })`, which stores the final file |
+| `file.mv(path)` | Not needed. Choose the location with `key` |
+| `createParentPath` | `disk()` always creates folders |
+| `limits.fileSize` | `maxSize` on the rule |
+| `limits.files` | `maxFiles` on each rule |
+| `limits.fields`, `limits.fieldSize` | Fixed text-field limits |
+| `abortOnLimit` | Always on. Oversized files fail with `FILE_TOO_LARGE` |
+| `responseOnLimit`, `limitHandler` | Your Express error handler, or `onError` |
+| `safeFileNames`, `preserveExtension` | Stored names come from `key`, which defaults to a random UUID and the detected extension |
+| `parseNested` | Bracketed text-field names such as `user[name]` are always nested. Dotted names are not |
+| `hashAlgorithm` | No equivalent |
+| `uploadTimeout` | No equivalent. Use your server's timeouts |
+| `tempFilePermissions` | No equivalent |
+| `uriDecodeFileNames`, `debug`, `logger` | No equivalent |
+
+## File properties
+
+| express-fileupload | File Wizardry |
+|---|---|
+| `name` | `originalname` |
+| `mimetype` | `clientMimetype`. `mimetype` is now the detected type |
+| `size` | `size` |
+| `data` | `buffer` with memory storage |
+| `tempFilePath` | `path` with disk storage |
+| `truncated` | Not needed, because oversized files are rejected |
+| `md5`, `encoding`, `mv` | Not provided |
+
+## Behaviour changes
+
+- **Declare every field.** Files in undeclared fields fail with `UNEXPECTED_FIELD`.
+- **The result shape is fixed.** express-fileupload returns one file or an array depending on how many arrive. With File Wizardry, `single` returns one file and `array` always returns an array.
+- **Files are required and non-empty.** Use `optional: true` and `allowEmpty: true` to relax this.
+- **Limits have defaults.** `maxSize` is `'10mb'` and `array` allows 10 files.
+- **Non-multipart requests fail** with `NOT_MULTIPART` unless every field is optional.
+- **Errors reach your error handler.** `abortOnLimit` used to respond directly. Now you receive an `UploadError` with `status` 413.
+- **Files are stored before your handler runs.** If your handler rejects the request, remove them with `upload.remove()`.
+- **Disk storage never overwrites.** `file.mv()` could replace an existing file.
+- **Text-field limits are fixed.** 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100.
+
+## Next steps
+
+- [Upload configuration](/docs/guides/upload-configuration)
+- [Error handling](/docs/guides/error-handling)
+- [Other upload libraries](/docs/compare/other-libraries)

@@ -1,0 +1,26 @@
+---
+import Icon from '../ui/Icon.astro';
+
+interface Props {
+  items: { label: string; href?: string }[];
+}
+
+const { items } = Astro.props;
+---
+
+<nav aria-label="Breadcrumb" data-pagefind-ignore>
+  <ol class="flex flex-wrap items-center gap-1.5 text-sm text-muted">
+    {
+      items.map(({ label, href }, index) => (
+        <li class="flex items-center gap-1.5">
+          {index > 0 && <Icon name="chevron" size={12} />}
+          {href ? (
+            <a href={href} class="hover:text-fg">{label}</a>
+          ) : (
+            <span aria-current={index === items.length - 1 ? 'page' : undefined}>{label}</span>
+          )}
+        </li>
+      ))
+    }
+  </ol>
+</nav>

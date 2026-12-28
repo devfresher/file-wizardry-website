@@ -1,0 +1,76 @@
+---
+import { agentExamples } from '../../config/agent-examples';
+import { migrationPrompt, migrations, setupPrompt } from '../../config/agents';
+import Icon from '../ui/Icon.astro';
+
+const prompts = [
+  { id: 'setup', label: 'Add file uploads', route: '/docs/getting-started', text: setupPrompt(agentExamples) },
+  ...migrations.map((m) => ({ id: m.id, label: `Migrate from ${m.label}`, route: m.route, text: migrationPrompt(m, agentExamples) })),
+];
+---
+
+<div data-agent-prompts data-pagefind-ignore class="my-6 overflow-hidden rounded-xl border border-line bg-surface">
+  <div class="flex flex-col gap-2 border-b border-line p-4 sm:flex-row sm:items-center sm:gap-4">
+    <label for="agent-task" class="shrink-0 text-sm font-medium">What should the agent do?</label>
+    <div class="relative min-w-0 flex-1">
+      <select
+        id="agent-task"
+        data-agent-task
+        class="h-10 w-full appearance-none rounded-md border border-line-strong bg-bg pr-9 pl-3 text-sm text-fg"
+      >
+        {prompts.map(({ id, label }) => <option value={id}>{label}</option>)}
+      </select>
+      <Icon name="chevron-down" size={14} class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted" />
+    </div>
+  </div>
+  {
+    prompts.map(({ id, label, route, text }, index) => (
+      <div data-agent-prompt={id} data-code hidden={index !== 0}>
+        <div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <button
+            type="button"
+            data-copy
+            class="agent-copy inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
+          >
+            <Icon name="copy" size={16} class="copy-icon" />
+            <Icon name="check" size={16} class="copied-icon" />
+            Copy prompt
+          </button>
+          <a href={route} class="text-sm">Read the guide</a>
+        </div>
+        <pre tabindex="0" role="group" aria-label={`${label} prompt`} class="max-h-80 overflow-auto border-t border-line bg-code p-4 text-xs leading-relaxed whitespace-pre-wrap text-muted"><code>{text}</code></pre>
+      </div>
+    ))
+  }
+</div>
+
+<style>
+  .agent-copy :global(.copied-icon),
+  .agent-copy[data-copied] :global(.copy-icon) {
+    display: none;
+  }
+  .agent-copy[data-copied] :global(.copied-icon) {
+    display: block;
+  }
+  pre {
+    margin: 0;
+  }
+  pre code {
+    font-size: inherit;
+  }
+</style>
+
+<script>
+  import { initCopyButtons } from '../../lib/copy';
+
+  initCopyButtons();
+  document.querySelectorAll<HTMLElement>('[data-agent-prompts]').forEach((root) => {
+    const select = root.querySelector<HTMLSelectElement>('[data-agent-task]')!;
+    const panels = root.querySelectorAll<HTMLElement>('[data-agent-prompt]');
+    const show = () => panels.forEach((panel) => (panel.hidden = panel.dataset.agentPrompt !== select.value));
+    const requested = new URLSearchParams(location.search).get('task');
+    if (requested && [...select.options].some((o) => o.value === requested)) select.value = requested;
+    select.addEventListener('change', show);
+    show();
+  });
+</script>

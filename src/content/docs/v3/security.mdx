@@ -1,0 +1,130 @@
+---
+title: Security
+description: What File Wizardry checks for you and what your app still has to handle when it accepts and serves uploaded files.
+section: Advanced
+order: 1
+---
+
+File Wizardry checks, limits and stores files. It cannot make a file safe to open, and it does not know who is uploading. Put authentication in front of every upload route.
+
+```ts title="server.ts"
+import express, { type RequestHandler } from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+// Placeholder: replace with your app's real authentication middleware.
+const requireUser: RequestHandler = (req, res, next) => {
+  if (!req.headers.authorization) {
+    res.sendStatus(401);
+    return;
+  }
+  next();
+};
+
+app.post('/avatar', requireUser, avatar, (req, res) => {
+  res.status(201).json({ key: avatar.get(req).key });
+});
+
+app.listen(3000);
+```
+
+## What the package does
+
+- Inspects the first 4,100 bytes of each file before storing it. See [File validation](/docs/guides/file-validation).
+- Limits each file's size, the whole request's size and the number of files. Text fields are capped at 1,000 fields, 1 MB in total, 100-character names, 5 nesting levels and array indexes up to 100.
+- Stores files under random names by default. The client's file name is never used as a path unless your own `key` function uses it.
+- Removes files it stored when any part of the upload fails. This covers only the upload itself, so remove the files yourself if your handler fails afterwards. Removal failures are listed in the `UploadError`'s `cleanupErrors`.
+- Refuses to replace an existing file in disk and cloud storage. Cloud adapters can be set to overwrite. Memory storage does not check for repeated keys.
+- Passes every upload failure to your error handler, so the route does not run after a failed upload.
+- Keeps internal details, such as paths and bucket names, out of `UploadError` messages.
+
+A matching format does not make a file safe. A valid PDF can contain scripts, an OpenDocument file can contain macros, and a valid image can carry other content. Text types are the weakest check. Use `file.verification` to see how a type was established, and accept only the types you need.
+
+## Authenticate before the upload
+
+Place authentication before the upload middleware. If it runs afterwards, anyone can fill your storage even when your handler later rejects them.
+
+If users sign in with cookies, protect upload routes against cross-site request forgery (CSRF). Any website can make a browser submit a `multipart/form-data` form to your app. Use `SameSite` cookies or a CSRF token. Send the token in a header, because form fields are only readable after the upload has been received.
+
+## Limit how often users upload
+
+The package's limits apply to a single request. Add a rate limiter, such as `express-rate-limit`, and track how much each user has stored if you need quotas.
+
+[Memory storage](/docs/storage/memory) needs particular care. Ten files of 10 MB can use 100 MB for one request. Set `maxTotalSize` on the route or use another storage.
+
+## Set timeouts
+
+Node.js ends any request that takes longer than 5 minutes. That protects you from clients that send very slowly, but it can be too short for large files.
+
+```ts
+const server = app.listen(3000);
+server.requestTimeout = 30 * 60 * 1000; // 30 minutes
+```
+
+Your `key` and `onError` functions have no time limit. If they call another service, give that call a timeout. If your app sits behind a proxy such as nginx, set the proxy's size and time limits as well.
+
+## Serve files safely
+
+A file that is harmless to store can be harmful to open on your domain. A script in an HTML or SVG file could act as the signed-in user.
+
+- Keep uploads out of folders served by `express.static()`. Send them from a route that checks access.
+- Set `X-Content-Type-Options: nosniff` so browsers do not guess another type.
+- Prefer downloads with `Content-Disposition: attachment` for everything except images other than SVG, audio and video.
+- Use a separate domain for user files where you can.
+
+```ts
+app.get<{ key: string }>('/files/:key', requireUser, (req, res, next) => {
+  // Also check that this user may see this file.
+  res.set('X-Content-Type-Options', 'nosniff');
+  res.download(
+    req.params.key,
+    'download',
+    { root: '/srv/private-uploads' },
+    (error) => {
+      if (error) next(error);
+    },
+  );
+});
+```
+
+S3 and Azure storage mark everything except images other than SVG, audio, video, PDFs and plain text as a download. Disk and Cloudinary storage do not. For disk, use a route like the one above. If you serve Cloudinary from your own domain, do not accept HTML, SVG or XML there.
+
+## Treat client values as untrusted
+
+`file.originalname`, `file.clientMimetype` and `UploadError.filename` come from the client. Escape them in HTML and logs, and never build paths or commands from them. `res.download(path, name)` encodes the name for you.
+
+If a `key` function uses `originalname`, unsafe paths are rejected, but users can still choose names that clash or mislead. Build keys from `id` and `file.extension` instead.
+
+Log `error.cause` on the server only. It can contain internal details.
+
+## Scan for malware
+
+File Wizardry does not scan files. If other people will open them, record new files as pending, scan them in the background with a tool such as ClamAV, and make them available only after they pass.
+
+## Read uploaded content carefully
+
+- **CSV:** a cell starting with `=`, `+`, `-` or `@` can run as a formula when an exported file is opened in a spreadsheet. Escape such cells when you export.
+- **Images:** a small file can expand into an enormous picture. Set a pixel limit in your image library. `sharp` has one by default.
+- **Archives:** check entry names and the total size before extracting anything.
+
+## Manage storage
+
+- **S3:** if the server stops during a large upload, unfinished parts stay in the bucket and incur cost. Add a lifecycle rule that aborts incomplete multipart uploads after a day.
+- **Azure:** Azure deletes unfinished blocks after a week.
+- **Cloudinary:** files are sent in buffered parts of 6 to 20 MB, one at a time. Each part is held in memory before it is sent.
+- **All cloud storage:** if the connection drops after a file is saved but before the service replies, the upload is reported as failed and the file can remain. If that matters, regularly compare your storage with the keys in your database.
+- **Permissions:** give the app only the access it needs, such as writing and deleting in one bucket or container.
+
+## Report a vulnerability
+
+Report security problems privately through [GitHub security advisories](https://github.com/devfresher/express-file-wizardry/security/advisories/new). See [SECURITY.md](https://github.com/devfresher/express-file-wizardry/blob/v3.0.0/SECURITY.md) for details and supported versions.
+
+## Next steps
+
+- [File management](/docs/guides/file-management) for keys, serving and cleanup
+- [Error handling](/docs/guides/error-handling) for safe error responses

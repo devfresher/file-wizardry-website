@@ -1,0 +1,56 @@
+---
+import Icon from './Icon.astro';
+import type { IconName } from './icons';
+
+interface Props {
+  type?: 'note' | 'tip' | 'warning';
+  title?: string;
+  class?: string;
+}
+
+const { type = 'note', title, class: className } = Astro.props;
+const variants: Record<string, { icon: IconName; label: string }> = {
+  note: { icon: 'info', label: 'Note' },
+  tip: { icon: 'bulb', label: 'Tip' },
+  warning: { icon: 'warning', label: 'Warning' },
+};
+const { icon, label } = variants[type];
+---
+
+<aside class:list={['callout', `callout-${type}`, className]} aria-label={title ?? label}>
+  <p class="callout-title"><Icon name={icon} size={16} />{title ?? label}</p>
+  <div class="callout-body"><slot /></div>
+</aside>
+
+<style>
+  .callout {
+    --tone: var(--accent);
+    margin-block: 1.5rem;
+    padding: 0.875rem 1.125rem;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--tone);
+    border-radius: var(--radius-card);
+    background: var(--surface);
+    font-size: 0.9375rem;
+  }
+  .callout-tip {
+    --tone: var(--success);
+  }
+  .callout-warning {
+    --tone: var(--warning);
+  }
+  .callout .callout-title {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.25rem;
+    font-weight: 600;
+    color: var(--tone);
+  }
+  .callout-body > :global(:first-child) {
+    margin-top: 0;
+  }
+  .callout-body > :global(:last-child) {
+    margin-bottom: 0;
+  }
+</style>

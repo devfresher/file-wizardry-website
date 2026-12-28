@@ -1,0 +1,185 @@
+---
+title: Troubleshooting
+description: Fixes for common setup errors and failed uploads in File Wizardry.
+section: Advanced
+order: 4
+---
+
+Start by logging the `errorCode` and `cause` of failed uploads. `cause` holds the underlying reason for most storage and parsing failures.
+
+```ts title="errors.ts"
+import express, { type ErrorRequestHandler } from 'express';
+import { UploadError } from 'express-file-wizardry';
+
+const app = express();
+
+// Add your routes here.
+
+const onError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof UploadError)) return next(error);
+  console.error(error.errorCode, error.field, error.cause);
+  if (error.cleanupErrors) console.error(error.cleanupErrors);
+  res.status(error.status).json({
+    error: error.message,
+    code: error.errorCode,
+    field: error.field,
+  });
+};
+
+app.use(onError);
+app.listen(3000);
+```
+
+## Errors at startup
+
+### Unknown option
+
+Correct the option name using the list in the message. The message reads like `createUploader: unknown option 'dest'. Options are storage, key, onError`.
+
+`maxFiles` is only valid on `array` and `fields` rules. Passing it to `single` fails with `Upload field 'avatar': rule: unknown option 'maxFiles'`.
+
+`memory()`, `disk()` and `defineFileType()` do not report unknown options. If one of their settings seems to have no effect, check its spelling.
+
+### Invalid accept value
+
+Use a preset, a MIME type or an extension that starts with a dot. `accept: 'png'` fails because it is none of these; write `'.png'` or `'image/png'`.
+
+- `accept is required`: every rule needs `accept`.
+- `accept: to allow every file, use accept: 'any' on its own`: `'any'` cannot be combined with other types, and `'*/*'` is not supported.
+- `accept: no known file types match`: a wildcard matched nothing. List the exact types.
+
+### Invalid size
+
+Write sizes as a positive number of bytes or a string such as `'500kb'` or `'5mb'`. The units are `b`, `kb`, `mb` and `gb`.
+
+### maxSize is larger than the storage allows
+
+Lower the rule's `maxSize`, raise `memory({ maxFileSize })`, or switch to a streaming storage. The message reads like `Upload field 'video': maxSize is 104857600 bytes, but memory storage takes at most 52428800`.
+
+`createUploader()` without `storage` uses memory storage, which caps rules at 50 MB.
+
+### Storage setup errors
+
+Pass the value each adapter expects:
+
+| Message | Fix |
+|---|---|
+| `storage must be a storage adapter, such as disk({ directory })` | Call the factory, as in `storage: disk({ directory: 'uploads' })` |
+| `disk: directory is required` | Pass a non-empty `directory` |
+| `s3: client must be an S3Client` | Pass an `S3Client` instance |
+| `s3: bucket is required` | Pass the bucket name |
+| `cloudinary: client must be v2 from the 'cloudinary' package` | Pass the `v2` export of `cloudinary` |
+| `azure: container must be a ContainerClient` | Pass a `ContainerClient`, for example from `getContainerClient()` |
+| `s3: params cannot contain ContentType, because it is set for each file` | Remove the reserved setting from `params` |
+
+If importing `express-file-wizardry/s3` fails because a module is missing, install both `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`.
+
+## Failed uploads
+
+### NOT_MULTIPART
+
+Send the request as `multipart/form-data`. In a browser, use `FormData` and let `fetch` set the `Content-Type` header itself.
+
+### MALFORMED_BODY
+
+Check `error.cause`.
+
+- `The request body was already read. Is another body parser or upload running first?`: remove any earlier middleware that consumes the body, and use one upload middleware per route. Use [`fields`](/docs/guides/multiple-fields) for several fields.
+- `Invalid Content-Type header`: let the client build the `Content-Type` header, including its boundary.
+
+### FILE_REQUIRED
+
+Send a file in the field named by `error.field`, or set `optional: true` on that rule.
+
+### UNEXPECTED_FIELD
+
+Match the form field name to the one in your middleware. `error.field` is the name the client sent.
+
+### TOO_MANY_FILES
+
+Use `array` for several files in one field, or raise `maxFiles`. `single` and a `fields` rule without `maxFiles` accept one file.
+
+### FILE_EMPTY
+
+Send a file with content. To accept 0-byte files, set `allowEmpty: true`. An empty file is then accepted only if its name or MIME type matches an accepted type, and its `verification` is `'none'`.
+
+### FILE_TOO_LARGE and REQUEST_TOO_LARGE
+
+Raise `maxSize` for `FILE_TOO_LARGE` or the route's `maxTotalSize` for `REQUEST_TOO_LARGE`. The default `maxSize` is `'10mb'`. The default `maxTotalSize` is the sum of `maxSize × maxFiles` for every field plus 1 MB.
+
+### TEXT_FIELD_LIMIT
+
+Send fewer or smaller text fields. The limits are fixed: 1,000 fields, 1 MB of text in total, 100-character names, 5 nesting levels and array indexes up to 100.
+
+### TYPE_NOT_ALLOWED
+
+Add the type to `accept` if you want to allow it. Presets and wildcards leave out opt-in types such as SVG, HTML and legacy Office files, so name those explicitly, for example `accept: ['image', '.svg']`.
+
+Content takes priority over labels. A PNG named `report.pdf` is rejected by a rule that only accepts PDFs.
+
+### TYPE_MISMATCH
+
+Check that the file really is the type its name or MIME type claims. This error means the label names an accepted type but the content does not match it.
+
+### REQUEST_ABORTED
+
+Retry the upload. The client disconnected before the upload finished. For large files on slow connections, raise `server.requestTimeout` and any proxy timeout.
+
+### INVALID_KEY
+
+Fix your `key` function. `error.cause` explains the problem, for example `Unsafe storage key: it is an absolute path`. See the key rules in [File management](/docs/guides/file-management).
+
+### STORAGE_FAILED
+
+Read `error.cause` for the storage's own error. Common causes:
+
+- **The key already exists.** Use unique keys, ideally including `id`. Cloudinary reports `A file with this key already exists in Cloudinary`.
+- **Missing permissions.** S3 needs `s3:PutObject`, `s3:DeleteObject` and `s3:AbortMultipartUpload`.
+- **An S3-compatible service rejects conditional writes.** Set `overwrite: true` and use unique keys.
+- **Cloudinary refuses the file.** Cloudinary does not accept some files, such as `.bin` and empty files.
+- **A disk key leaves the folder.** `The storage key leads out of the storage directory through a symbolic link` means a symlink inside `directory` points elsewhere.
+- **A custom adapter stopped early.** `The … storage finished before reading the whole file` means `store` resolved before consuming the stream.
+
+## Other problems
+
+### get(req) throws
+
+Add the same middleware instance to the route before the handler. The message is `This upload middleware has not run for this request. Add it to the route before the handler`.
+
+```ts
+const avatar = upload.single('avatar', { accept: 'image' });
+
+app.post('/avatar', avatar, (req, res) => {
+  res.json({ key: avatar.get(req).key });
+});
+```
+
+### error.code is undefined
+
+Read `error.errorCode`. `UploadError` deliberately has no `code` property.
+
+### Deleting a Cloudinary file fails
+
+Pass `file.key` to `upload.remove()`. Passing `file.publicId` throws `cloudinary: this is not a Cloudinary file key. Use the file's key, not its public ID`.
+
+### remove does not delete a file from route storage
+
+Pass the original file object from `.get(req)`, or call `remove` on that route's adapter. A string key is removed from the uploader's default storage.
+
+### Files remain after your handler rejects a request
+
+Remove them in your handler with `upload.remove()`. Automatic cleanup covers only failures during the upload.
+
+### A Cloudinary file has no url
+
+Use `access: 'public'` if you need `url`. With `access: 'authenticated'`, sign a URL with the Cloudinary SDK.
+
+### Clients see a network error instead of a response
+
+Send smaller uploads or raise your limits. After a rejected upload, File Wizardry discards a limited amount of the remaining body and then closes the connection if the client keeps sending.
+
+## Next steps
+
+- [Error handling](/docs/guides/error-handling) for responding to upload errors
+- [File validation](/docs/guides/file-validation) for how types are detected
+- [Community](/community) if you need more help

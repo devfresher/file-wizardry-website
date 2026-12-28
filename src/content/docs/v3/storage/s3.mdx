@@ -1,0 +1,120 @@
+---
+title: Amazon S3
+description: Stream uploaded files to an Amazon S3 bucket, or to an S3-compatible service through your client's endpoint.
+section: Storage
+order: 3
+---
+
+Use S3 storage to send uploads to an object storage bucket. You create the `S3Client` yourself, so region, credentials and endpoint stay under your control.
+
+## Required packages
+
+Install `@aws-sdk/client-s3` and `@aws-sdk/lib-storage`, both `^3.635.0`.
+
+```sh
+npm install express-file-wizardry @aws-sdk/client-s3 @aws-sdk/lib-storage
+```
+
+Import the adapter from `express-file-wizardry/s3`.
+
+## Set up S3 storage
+
+```ts title="server.ts"
+import { S3Client } from '@aws-sdk/client-s3';
+import express from 'express';
+import { createUploader } from 'express-file-wizardry';
+import { s3 } from 'express-file-wizardry/s3';
+
+const app = express();
+// The AWS SDK reads credentials from its default provider chain.
+const client = new S3Client({ region: 'eu-west-1' });
+const upload = createUploader({
+  storage: s3({ client, bucket: 'my-uploads' }),
+});
+const video = upload.single('video', { accept: 'video', maxSize: '1gb' });
+
+app.post('/videos', video, (req, res) => {
+  const file = video.get(req);
+  res.status(201).json({ key: file.key, bucket: file.bucket, size: file.size });
+});
+
+const server = app.listen(3000);
+// Node.js ends requests after 5 minutes by default.
+server.requestTimeout = 60 * 60 * 1000;
+```
+
+The bucket must already exist. The credentials need `s3:PutObject`, `s3:DeleteObject` and `s3:AbortMultipartUpload` on it. Deleting and aborting are used to clean up failed uploads.
+
+## Options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `client` | `S3Client` | Required | Your configured S3 client |
+| `bucket` | `string` | Required | Name of the bucket |
+| `overwrite` | `boolean` | `false` | Lets a file replace an existing object with the same key |
+| `params` | `PutObjectCommandInput` fields | `{}` | Extra S3 settings applied to every file |
+
+`params` accepts any `PutObjectCommand` input except `Bucket`, `Key`, `Body`, `ContentType`, `ContentLength` and `IfNoneMatch`. The same values are used for every file stored by that adapter.
+
+```ts
+const storage = s3({
+  client: s3Client,
+  bucket: 'my-uploads',
+  params: {
+    CacheControl: 'max-age=3600',
+    ServerSideEncryption: 'AES256',
+  },
+});
+```
+
+## Returned properties
+
+Besides the [standard file metadata](/docs/guides/file-metadata), each file has:
+
+| Property | Type | Description |
+|---|---|---|
+| `bucket` | `string` | The bucket the file was stored in |
+| `etag` | `string` (optional) | The ETag returned by S3, when present |
+
+No URL is returned. File Wizardry does not generate signed URLs. Use your S3 client with `bucket` and `key` to read or share a file.
+
+## S3-compatible services
+
+To use an S3-compatible service, set `endpoint` on the `S3Client`. Configure the region, addressing style and credentials as that service requires.
+
+```ts
+const client = new S3Client({
+  endpoint: process.env.S3_ENDPOINT,
+  region: 'us-east-1',
+  forcePathStyle: true,
+  credentials: {
+    accessKeyId: process.env.S3_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? '',
+  },
+});
+const storage = s3({ client, bucket: 'my-uploads' });
+```
+
+By default the adapter sends a conditional write, `IfNoneMatch: '*'`, so an existing object is not replaced. If your service does not support conditional writes, set `overwrite: true` and read the warning below.
+
+## Behaviour
+
+- Files are streamed with `@aws-sdk/lib-storage`. Large files are sent as multipart uploads in parts of at least 5 MB.
+- `ContentType` is the detected `mimetype`.
+- Objects are private unless your bucket policy or `params`, such as `ACL`, make them public.
+- Everything except images other than SVG, audio, video, PDFs and plain text is stored with `Content-Disposition: attachment`. A `ContentDisposition` in `params` is kept for the inline types, and for other types only when it starts with `attachment`.
+- An existing key makes the upload fail with `STORAGE_FAILED` unless `overwrite` is `true`.
+- `upload.remove(key)` sends a `DeleteObject` request.
+- If the process stops during a multipart upload, unfinished parts remain in the bucket. Add a lifecycle rule that aborts incomplete multipart uploads.
+
+<Callout type="warning" title="Overwrite and failed requests">
+
+With `overwrite: true`, if another part of the same request fails after a file replaced an older object, cleanup removes the new object and the old one is lost. Prefer unique keys.
+
+</Callout>
+
+## Next steps
+
+- [File management](/docs/guides/file-management) for keys and deletion
+- [Security](/docs/security) for cloud storage considerations
+- [Migrate from multer-s3](/docs/migrate/multer-s3)

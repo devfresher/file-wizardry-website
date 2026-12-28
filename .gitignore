@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.astro/
+.env
+.env.*
+.DS_Store
+playwright-report/
+test-results/
+.wrangler/
+public/llms.txt
+public/llms-full.txt
+public/markdown/
+public/agents/
+
+# Local drafts and notes
+drafts/

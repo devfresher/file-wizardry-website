@@ -1,0 +1,194 @@
+---
+import type { MarkdownHeading } from 'astro';
+import Breadcrumbs from '../components/docs/Breadcrumbs.astro';
+import CopyMarkdown from '../components/docs/CopyMarkdown.astro';
+import Pagination from '../components/docs/Pagination.astro';
+import Sidebar from '../components/docs/Sidebar.astro';
+import TableOfContents from '../components/docs/TableOfContents.astro';
+import JsonLd from '../components/seo/JsonLd.astro';
+import Badge from '../components/ui/Badge.astro';
+import Callout from '../components/ui/Callout.astro';
+import Icon from '../components/ui/Icon.astro';
+import { markdownPath } from '../config/agents';
+import { site } from '../config/site';
+import { getVersion } from '../config/versions';
+import { getSidebar, type DocPage } from '../lib/content';
+import { docSchema, docTitle } from '../lib/seo';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  page: DocPage;
+  pages: DocPage[];
+  headings: MarkdownHeading[];
+}
+
+const { page, pages, headings } = Astro.props;
+const version = getVersion(page.version);
+const legacy = version.status === 'legacy';
+const siblings = pages.filter((p) => p.version === page.version);
+const index = siblings.findIndex((p) => p.route === page.route);
+const crumbs = [
+  ...(page.route === version.base ? [] : [{ label: legacy ? 'v2 docs' : 'Docs', href: version.base }]),
+  ...(legacy ? [] : [{ label: page.section }]),
+  { label: page.title },
+];
+const feedback = `${site.github}/issues/new?${new URLSearchParams({
+  title: `Docs: ${page.title}`,
+  body: `Page: ${site.url}${page.route}\nVersion: ${version.packageVersion}\n\nWhat is wrong or missing?\n`,
+})}`;
+---
+
+<BaseLayout title={docTitle(page)} description={page.description} noindex={legacy} wide>
+  <Fragment slot="head">
+    {
+      !legacy && (
+        <>
+          <link rel="alternate" type="text/markdown" href={markdownPath(page.route)} />
+          <JsonLd data={docSchema(page)} />
+        </>
+      )
+    }
+  </Fragment>
+  <div class="mx-auto grid w-full max-w-[var(--width-docs)] lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_15rem]" data-docs-version={page.version}>
+    <div class="sticky top-16 z-30 flex items-center border-b border-line bg-bg/95 px-5 py-2 backdrop-blur-md md:px-8 lg:hidden">
+      <button
+        type="button"
+        data-drawer-toggle
+        aria-expanded="false"
+        aria-controls="docs-sidebar"
+        class="flex h-10 min-w-0 items-center gap-2 rounded-md text-sm text-muted hover:text-fg"
+      >
+        <Icon name="menu" size={16} />
+        <span class="shrink-0 font-medium text-fg">Docs menu</span>
+        <span class="truncate">{page.title}</span>
+      </button>
+    </div>
+    <div data-drawer-backdrop hidden class="fixed inset-0 top-16 z-30 bg-black/50 lg:hidden"></div>
+    <aside
+      id="docs-sidebar"
+      aria-label="Documentation navigation"
+      class="docs-sidebar fixed inset-y-0 top-16 left-0 z-[35] w-[min(18rem,85vw)] overflow-y-auto border-r border-line bg-bg px-4 py-6 lg:sticky lg:top-16 lg:z-0 lg:h-[calc(100vh-4rem)] lg:w-auto lg:pr-5 lg:pl-8"
+    >
+      <button type="button" data-drawer-close aria-label="Close docs menu" class="mb-3 ml-auto flex size-9 items-center justify-center rounded-md text-muted hover:bg-surface-hover lg:hidden">
+        <Icon name="x" />
+      </button>
+      <Sidebar sections={getSidebar(pages, page.version)} version={page.version} route={page.route} />
+    </aside>
+
+    <article class="min-w-0 px-5 py-8 md:px-8 lg:px-12 lg:py-10">
+      <div class="mx-auto max-w-[var(--width-prose)]">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <Breadcrumbs items={crumbs} />
+          <div class="flex items-center gap-2" data-pagefind-ignore>
+            {!legacy && <CopyMarkdown href={markdownPath(page.route)} />}
+            <a href={`${site.github}/tree/${version.tag}`} aria-label={`Source for ${version.label}`}>
+              <Badge>{version.label}</Badge>
+            </a>
+          </div>
+        </div>
+        <div data-pagefind-body data-pagefind-filter={`version:${page.version}`}>
+          <header class="mt-6 mb-8">
+            <h1 class="text-[2rem] leading-tight md:text-[var(--text-h1)]" data-pagefind-meta="title">{page.title}</h1>
+            <p class="mt-3 text-lg text-muted">{page.description}</p>
+          </header>
+          {
+            legacy && (
+              <div class="prose" data-pagefind-ignore>
+                <Callout type="warning" title="Legacy version">
+                  <p>
+                    You are reading the v2 documentation. <a href="/docs/migration-v3">Upgrade to v3</a> for the current API.
+                  </p>
+                </Callout>
+              </div>
+            )
+          }
+          <div class="prose"><slot /></div>
+        </div>
+        <p class="mt-12 border-t border-line pt-6 text-sm text-muted">
+          Found a problem on this page? <a href={feedback} class="text-accent underline underline-offset-4">Report it on GitHub</a>
+        </p>
+        <Pagination previous={siblings[index - 1]} next={siblings[index + 1]} />
+      </div>
+    </article>
+
+    <aside aria-label="Table of contents" class="sticky top-16 hidden h-[calc(100vh-4rem)] overflow-y-auto py-10 pr-8 xl:block">
+      <TableOfContents headings={headings} />
+    </aside>
+  </div>
+</BaseLayout>
+
+<style>
+  @media (max-width: 1023.98px) {
+    .docs-sidebar {
+      visibility: hidden;
+      transform: translateX(-100%);
+      transition: transform var(--duration-base) var(--ease), visibility var(--duration-base);
+    }
+    .docs-sidebar[data-open] {
+      visibility: visible;
+      transform: none;
+      transition: transform var(--duration-base) var(--ease);
+    }
+  }
+</style>
+
+<noscript>
+  <style>
+    @media (max-width: 1023.98px) {
+      #docs-sidebar {
+        position: static;
+        visibility: visible;
+        transform: none;
+        width: auto;
+      }
+      [data-drawer-toggle],
+      [data-drawer-close] {
+        display: none;
+      }
+    }
+  </style>
+</noscript>
+
+<script>
+  const sidebar = document.getElementById('docs-sidebar')!;
+  const toggle = document.querySelector<HTMLButtonElement>('[data-drawer-toggle]')!;
+  const close = document.querySelector<HTMLButtonElement>('[data-drawer-close]')!;
+  const backdrop = document.querySelector<HTMLElement>('[data-drawer-backdrop]')!;
+
+  const set = (open: boolean) => {
+    sidebar.toggleAttribute('data-open', open);
+    backdrop.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    document.body.style.overflow = open ? 'hidden' : '';
+    (open ? close : toggle).focus();
+  };
+  toggle.addEventListener('click', () => set(true));
+  close.addEventListener('click', () => set(false));
+  backdrop.addEventListener('click', () => set(false));
+  sidebar.addEventListener('keydown', (event) => {
+    if (!sidebar.hasAttribute('data-open')) return;
+    if (event.key === 'Escape') set(false);
+    if (event.key === 'Tab') {
+      const focusable = [...sidebar.querySelectorAll<HTMLElement>('a, button, summary')].filter((el) => el.offsetParent);
+      const [first, last] = [focusable[0], focusable.at(-1)];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+  matchMedia('(min-width: 1024px)').addEventListener('change', (event) => {
+    if (event.matches && sidebar.hasAttribute('data-open')) {
+      sidebar.removeAttribute('data-open');
+      backdrop.hidden = true;
+      toggle.setAttribute('aria-expanded', 'false');
+      document.body.style.overflow = '';
+    }
+  });
+
+  const current = sidebar.querySelector<HTMLElement>('[aria-current="page"]');
+  if (current && current.offsetTop > sidebar.clientHeight - 80) sidebar.scrollTop = current.offsetTop - sidebar.clientHeight / 2;
+</script>

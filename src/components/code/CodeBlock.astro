@@ -1,0 +1,27 @@
+---
+import { Code } from 'astro:components';
+import CopyButton from './CopyButton.astro';
+
+interface Props {
+  code: string;
+  lang?: 'ts' | 'js' | 'sh' | 'json';
+  title?: string;
+  class?: string;
+}
+
+const { code, lang = 'ts', title, class: className } = Astro.props;
+---
+
+<div data-code class:list={['overflow-hidden rounded-xl border border-line bg-code', className]}>
+  <div class="flex items-center justify-between border-b border-line py-1.5 pr-2 pl-4">
+    <span class="font-mono text-xs text-muted">{title ?? lang}</span>
+    <CopyButton />
+  </div>
+  <Code
+    code={code.trim()}
+    lang={lang}
+    themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
+    defaultColor={false}
+    class="p-4 md:p-5"
+  />
+</div>

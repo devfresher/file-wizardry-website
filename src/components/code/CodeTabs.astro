@@ -1,0 +1,53 @@
+---
+import { Code } from 'astro:components';
+import CopyButton from './CopyButton.astro';
+
+interface Props {
+  id: string;
+  label: string;
+  tabs: { id: string; label: string; code: string }[];
+}
+
+const { id, label, tabs } = Astro.props;
+---
+
+<div data-tabs class="overflow-hidden rounded-xl border border-line bg-code">
+  <div role="tablist" aria-label={label} class="flex gap-1 overflow-x-auto border-b border-line px-3 pt-2">
+    {
+      tabs.map((tab, index) => (
+        <button
+          type="button"
+          role="tab"
+          id={`${id}-tab-${tab.id}`}
+          aria-controls={`${id}-panel-${tab.id}`}
+          aria-selected={index === 0 ? 'true' : 'false'}
+          tabindex={index === 0 ? 0 : -1}
+          class="-mb-px border-b-2 border-transparent px-3 pb-2 font-mono text-xs text-muted transition-colors hover:text-fg aria-selected:border-accent aria-selected:text-fg"
+        >
+          {tab.label}
+        </button>
+      ))
+    }
+  </div>
+  {
+    tabs.map((tab, index) => (
+      <div role="tabpanel" id={`${id}-panel-${tab.id}`} aria-labelledby={`${id}-tab-${tab.id}`} hidden={index !== 0} data-code class="relative">
+        <div class="absolute top-2 right-2">
+          <CopyButton />
+        </div>
+        <Code
+          code={tab.code.trim()}
+          lang="ts"
+          themes={{ light: 'github-light-default', dark: 'github-dark-default' }}
+          defaultColor={false}
+          class="p-4 pr-12 text-[0.8125rem] md:p-5 md:pr-12"
+        />
+      </div>
+    ))
+  }
+</div>
+
+<script>
+  import { initTabs } from '../../lib/tabs';
+  document.querySelectorAll<HTMLElement>('[data-tabs]').forEach((root) => initTabs(root));
+</script>

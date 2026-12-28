@@ -1,0 +1,259 @@
+---
+title: From v2
+description: Move an app from express-file-wizardry 2.x to the 3.0 API and check the behaviour that changes with it.
+section: Migrate
+order: 1
+---
+
+Version 3 replaces the `FileWizardry` class with `createUploader()`. This guide follows the package's [migration notes](https://github.com/devfresher/express-file-wizardry/blob/72044279511535c90e544803c51b6c732487663a/docs/migration-v3.md).
+
+Using a coding agent? [Copy the migration prompt](/docs/ai-agents?task=v2) for this move.
+
+## Before you start
+
+- Use Node.js 22 or later. Express 4 and 5 are still supported.
+- If you use TypeScript, use 5.0 or later.
+- Install the cloud packages for the storage you use. They are no longer bundled.
+- `@types/multer` is only needed if your own code uses `multer`.
+
+```sh
+npm install express-file-wizardry@3
+# Amazon S3
+npm install @aws-sdk/client-s3 @aws-sdk/lib-storage
+# Cloudinary
+npm install cloudinary
+```
+
+If you need to stay on version 2 for now, install it with `npm install express-file-wizardry@2`. It receives security fixes until six months after 3.0.0 was released. The [v2 documentation](/docs/v2) remains available.
+
+## A route before and after
+
+In version 2, the route checks `req.fileValidationError` and reads `req.file`.
+
+```ts check=v2 title="v2"
+import express from 'express';
+import { FileWizardry } from 'express-file-wizardry';
+
+const app = express();
+const fileWizardry = new FileWizardry('disk', { destination: 'uploads' });
+const avatar = fileWizardry.upload({
+  formats: ['image/jpeg', 'image/png'],
+  fieldName: 'avatar',
+});
+
+app.post('/avatar', avatar, (req, res) => {
+  if (req.fileValidationError) {
+    res.status(400).json({ error: req.fileValidationError.message });
+    return;
+  }
+  res.json({ file: req.file?.filename });
+});
+```
+
+In version 3, the route only runs after a successful upload, and `get(req)` returns the stored file.
+
+```ts title="v3"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({ storage: disk({ directory: 'uploads' }) });
+const avatar = upload.single('avatar', {
+  accept: ['image/jpeg', 'image/png'],
+});
+
+app.post('/avatar', avatar, (req, res) => {
+  res.json({ file: avatar.get(req).key });
+});
+```
+
+<Callout type="warning" title="Remove fileValidationError checks">
+
+Version 3 never sets `req.fileValidationError`. Failed uploads go to your Express error handler and the route does not run.
+
+</Callout>
+
+## Handle errors
+
+Add an error handler after your routes to choose the response for failed uploads.
+
+```ts
+const handleUploadError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof UploadError)) return next(error);
+  res.status(error.status).json({
+    error: error.message,
+    code: error.errorCode,
+  });
+};
+
+app.use(handleUploadError);
+```
+
+`UploadError` has `status` and `errorCode`, and no `code`. If an existing handler reads another property, convert the error in `onError`.
+
+```ts
+class AppError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: string,
+  ) {
+    super(message);
+  }
+}
+
+const upload = createUploader({
+  onError: (error) =>
+    new AppError(error.message, error.status, error.errorCode),
+});
+```
+
+See [Error handling](/docs/guides/error-handling).
+
+## API mapping
+
+| Version 2 | Version 3 |
+|---|---|
+| `new FileWizardry(type, options)` | `createUploader({ storage })` |
+| `setStorageType()` | Create another uploader, or pass `storage` in the route options |
+| `upload({ fieldName })` | `upload.single(field, rule)` |
+| `multiFile: true` | `upload.array(field, rule)` |
+| Default fields `uploadFile` and `uploadFiles` | Removed. Name the field |
+| `formats` | `accept` |
+| `formats: ['image/svg+xml']` and other opt-in types | The same MIME type in `accept` |
+| `formats: ['application/octet-stream']` | `accept: 'any'`, or a type made with `defineFileType()` |
+| `maxSize` in bytes | `maxSize` in bytes or as a string such as `'5mb'` |
+| `req.fileValidationError` | An `UploadError` in your error handler |
+| `req.file`, `req.files` | `middleware.get(req)`. `req.file` and `req.files` are still filled in |
+| `deleteFile(type, options)` | `await upload.remove(key)` |
+| `getStorage()` | Removed. Keep the adapter in a variable |
+| `mimeTypes`, `storage` | `Accept` and each storage's options type |
+
+Presets such as `'image'` leave out SVG. Name opt-in types explicitly, and read [Security](/docs/security) before serving them.
+
+## Storage mapping
+
+| Version 2 | Version 3 |
+|---|---|
+| `'memory'` | `memory()`, the default |
+| `'disk'`, `{ destination }` | `disk({ directory })` |
+| A `destination` function | A `key` function |
+| `'amazons3'`, `{ region, accessKeyId, secretAccessKey, bucket }` | `s3({ client, bucket })` with your own `S3Client` |
+| `acl: 'public-read'` | A bucket policy or CDN, or `params: { ACL: 'public-read' }` |
+| `'cloudinary'`, `{ cloud_name, api_key, api_secret }` | `cloudinary({ client })` with a configured Cloudinary client |
+| Cloudinary `folder` | A `key` function returning `my-folder/` plus `id`, or `params: { folder }` |
+
+### Amazon S3
+
+```ts check=v2 title="v2"
+fileWizardry.setStorageType('amazons3', {
+  region: 'eu-west-1',
+  accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+  secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  bucket: 'my-uploads',
+  acl: 'private',
+});
+```
+
+```ts title="v3"
+import { S3Client } from '@aws-sdk/client-s3';
+import { createUploader } from 'express-file-wizardry';
+import { s3 } from 'express-file-wizardry/s3';
+
+const client = new S3Client({
+  region: 'eu-west-1',
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? '',
+  },
+});
+const upload = createUploader({
+  storage: s3({ client, bucket: 'my-uploads' }),
+});
+```
+
+If version 2 relied on the SDK's default credentials, leave out `credentials` here too. See [Amazon S3](/docs/storage/s3).
+
+### Cloudinary
+
+```ts check=v2 title="v2"
+fileWizardry.setStorageType('cloudinary', {
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+  folder: 'avatars',
+});
+```
+
+```ts title="v3"
+import { v2 as client } from 'cloudinary';
+import { createUploader } from 'express-file-wizardry';
+import { cloudinary } from 'express-file-wizardry/cloudinary';
+
+client.config({
+  cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+  api_key: process.env.CLOUDINARY_API_KEY,
+  api_secret: process.env.CLOUDINARY_API_SECRET,
+});
+const upload = createUploader({
+  storage: cloudinary({ client }),
+  key: ({ id }) => `avatars/${id}`,
+});
+```
+
+See [Cloudinary](/docs/storage/cloudinary).
+
+## File property mapping
+
+| Version 2 | Version 3 |
+|---|---|
+| Disk `filename` | `key` |
+| Disk `path` | `path`, always absolute |
+| Disk `destination` | Removed |
+| S3 `location` | Removed. Create a signed URL from `key` |
+| S3 `key`, `bucket`, `etag` | Unchanged |
+| Cloudinary `path` | `url` |
+| Cloudinary `filename` | `publicId`. Save `key` for deletion |
+| `encoding` | Removed |
+
+`req.file` and `req.files` still work, but their entries have no `filename`, `destination` or `encoding`. Use `key` where you used `filename`.
+
+## Behaviour changes
+
+Check these even if your code compiles after the upgrade.
+
+- **Size and count limits.** Each file is limited to 10 MB and an `array` field to 10 files by default. A `fields` rule without `maxFiles` takes one file. Version 2 had no size limit unless you set `maxSize`. Set `maxSize` and `maxFiles` to raise them.
+- **Empty files.** A 0-byte file is rejected unless you set `allowEmpty: true`.
+- **Content checks.** Version 2 trusted the client's MIME type. Version 3 inspects the content, so a mislabelled file is rejected or stored as the type it really is.
+- **Required files.** A request without files is rejected, including for several files. Set `optional: true` to allow it.
+- **Private S3 files.** Version 2 used `public-read` by default. Files already stored keep their access.
+- **Status codes.** Size errors use 413 and type errors use 415.
+- **Random names.** Stored names no longer include the original name. Save `originalname` if you want to show it.
+- **Cloudinary resource types.** Video and audio are stored as `video`, and PDFs and other documents as `raw`. Image transformations do not apply to raw files.
+- **File name encoding.** `originalname` is decoded as UTF-8.
+
+## Deleting files stored by version 2
+
+`upload.remove()` can delete older files when you give it the matching key.
+
+| Storage | Key |
+|---|---|
+| Disk | The file name, relative to `directory` |
+| S3 | The same key as before |
+| Cloudinary | `image/upload/` followed by the public ID |
+
+```ts
+const images = createUploader({
+  storage: cloudinary({ client: cloudinaryClient }),
+});
+const publicId = 'avatars/1700000000000-1a2b3c4d-photo.png';
+await images.remove(`image/upload/${publicId}`);
+```
+
+Disk storage applies its key checks when deleting. An old disk file whose name ends in a dot or a space, or contains a backslash, is refused with `INVALID_KEY`.
+
+## Next steps
+
+- [Upload configuration](/docs/guides/upload-configuration) to set up your uploaders.
+- [File validation](/docs/guides/file-validation) to choose what each route accepts.
+- [Security](/docs/security) before you deploy.

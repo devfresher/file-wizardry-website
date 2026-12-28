@@ -1,0 +1,87 @@
+---
+title: Single uploads
+description: Use upload.single to accept one file from a named form field.
+section: Core concepts
+order: 2
+---
+
+`upload.single(field, rule, options?)` accepts exactly one file in `field`.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+
+const invoice = upload.single('invoice', { accept: 'pdf', maxSize: '8mb' });
+
+app.post('/invoices', invoice, (req, res) => {
+  const file = invoice.get(req);
+  res.status(201).json({ key: file.key, size: file.size });
+});
+
+app.listen(3000);
+```
+
+Send the file with the same field name:
+
+```sh
+curl -F "invoice=@march.pdf" http://localhost:3000/invoices
+```
+
+## Read the file
+
+Keep a reference to the middleware and call `.get(req)` in the handler. The result is typed from the rule and storage, so with disk storage `file.path` is available. See [File metadata](/docs/guides/file-metadata) for every property.
+
+`.get(req)` throws if that middleware did not run for the request.
+
+## Allow a missing file
+
+By default a request without the file fails with `FILE_REQUIRED`. Set `optional: true` to allow it. The result is then `UploadedFile | undefined`.
+
+```ts
+const photo = upload.single('photo', { accept: 'image', optional: true });
+
+app.patch('/profile', requireUser, photo, (req, res) => {
+  const file = photo.get(req);
+  res.json({ photo: file ? file.key : null });
+});
+```
+
+When the field is optional, a request that is not `multipart/form-data` also passes through with no file. The upload middleware does not parse that body.
+
+## Read the file in memory
+
+Use memory storage when you only need the content during the request.
+
+```ts
+const importer = createUploader();
+const contacts = importer.single('contacts', {
+  accept: 'csv',
+  maxSize: '2mb',
+});
+
+app.post('/contacts/import', requireUser, contacts, (req, res) => {
+  const { buffer } = contacts.get(req);
+  res.json({ bytes: buffer.length });
+});
+```
+
+## Available options
+
+A `single` rule accepts `accept`, `maxSize`, `optional`, `allowEmpty` and `key`. It does not accept `maxFiles`. Defaults are listed in [Upload configuration](/docs/guides/upload-configuration).
+
+## Caveats
+
+- A second file in the same field fails with `TOO_MANY_FILES`.
+- A file sent in any other field fails with `UNEXPECTED_FIELD`.
+- If your handler rejects the request, the file is already stored. Remove it with `await upload.remove(file)`.
+
+## Next steps
+
+- [Multiple uploads](/docs/guides/multiple-uploads) for several files in one field
+- [File validation](/docs/guides/file-validation) to narrow what you accept
+- [Error handling](/docs/guides/error-handling) to shape failure responses

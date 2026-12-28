@@ -1,0 +1,119 @@
+---
+title: Multiple fields
+description: Use upload.fields to accept files from several named form fields, each with its own rule.
+section: Core concepts
+order: 4
+---
+
+`upload.fields(rules, options?)` takes an object that maps each field name to a rule.
+
+```ts title="server.ts"
+import express from 'express';
+import { createUploader, disk } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+
+const listing = upload.fields({
+  cover: { accept: 'image', maxSize: '5mb' },
+  gallery: { accept: 'image', maxFiles: 8, optional: true },
+  brochure: { accept: 'pdf', optional: true },
+});
+
+app.post('/listings', listing, (req, res) => {
+  const { cover, gallery, brochure } = listing.get(req);
+  res.status(201).json({
+    title: req.body.title,
+    cover: cover.key,
+    gallery: gallery.map((file) => file.key),
+    brochure: brochure?.key ?? null,
+  });
+});
+
+app.listen(3000);
+```
+
+```sh
+curl -F "title=Garden flat" -F "cover=@front.jpg" \
+  -F "gallery=@kitchen.jpg" -F "gallery=@hall.jpg" \
+  http://localhost:3000/listings
+```
+
+## One file or several per field
+
+Whether a field holds one file or a list depends on `maxFiles`:
+
+| Rule | `.get(req)` value | When optional and absent |
+|---|---|---|
+| Without `maxFiles` | One file | `undefined` |
+| With `maxFiles` | An array of files | An empty array |
+
+Set `maxFiles` on every field that should be a list, even when you want the usual default of 10. A field with `maxFiles: 1` is still an array.
+
+## Read text fields
+
+Text fields from the same form are in `req.body`. Validate them as you would any other input. Their limits are fixed:
+
+- 1,000 fields and 1 MB of text in total
+- 100-character field names
+- 5 levels of nesting and array indexes up to 100
+
+Going over these fails with `TEXT_FIELD_LIMIT`.
+
+## Reject a form in your handler
+
+By the time you can inspect `req.body`, the files are stored. Remove them if you turn the request down.
+
+```ts
+const post = upload.fields({
+  cover: { accept: 'image' },
+  attachments: { accept: 'document', maxFiles: 3, optional: true },
+});
+
+app.post('/posts', requireUser, post, async (req, res) => {
+  const { cover, attachments } = post.get(req);
+  const { title } = req.body as { title?: unknown };
+  if (typeof title !== 'string' || title === '') {
+    await Promise.all(
+      [cover, ...attachments].map((file) => upload.remove(file)),
+    );
+    res.status(400).json({ error: 'A title is required.' });
+    return;
+  }
+  res.status(201).json({ title, cover: cover.key });
+});
+```
+
+## Share route settings
+
+`maxTotalSize` and `storage` apply to the whole route. All fields use the same storage. To separate files by purpose, give each rule its own `key`:
+
+```ts
+const profile = upload.fields(
+  {
+    avatar: {
+      accept: 'image',
+      key: ({ file, id }) => `avatars/${id}${file.extension}`,
+    },
+    cv: {
+      accept: 'pdf',
+      key: ({ file, id }) => `cvs/${id}${file.extension}`,
+    },
+  },
+  { maxTotalSize: '12mb' },
+);
+```
+
+## Caveats
+
+- `fields` needs at least one rule.
+- Every field is required unless you set `optional: true`.
+- A file in a field you did not list fails with `UNEXPECTED_FIELD`.
+- If one field fails, all files from that request are removed.
+
+## Next steps
+
+- [File validation](/docs/guides/file-validation)
+- [File metadata](/docs/guides/file-metadata)

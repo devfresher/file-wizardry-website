@@ -1,0 +1,136 @@
+---
+title: Error handling
+description: Handle failed uploads in your Express error handler and map each UploadError code to a response.
+section: Core concepts
+order: 7
+---
+
+When an upload fails, your route handler does not run. The failure reaches your Express error handler as an `UploadError`. Express already uses its `status`, so add a handler when you want to choose the response body.
+
+```ts title="server.ts"
+import express, { type ErrorRequestHandler } from 'express';
+import { createUploader, disk, UploadError } from 'express-file-wizardry';
+
+const app = express();
+const upload = createUploader({
+  storage: disk({ directory: 'private-uploads' }),
+});
+const avatar = upload.single('avatar', { accept: 'image', maxSize: '5mb' });
+
+app.post('/avatar', avatar, (req, res) => {
+  res.status(201).json({ key: avatar.get(req).key });
+});
+
+const onUploadError: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof UploadError)) return next(error);
+  if (error.status >= 500 || error.cleanupErrors) {
+    console.error(error, error.cause, error.cleanupErrors);
+  }
+  res.status(error.status).json({
+    error: error.message,
+    code: error.errorCode,
+    field: error.field,
+  });
+};
+
+app.use(onUploadError);
+app.listen(3000);
+```
+
+Register the error handler after your routes.
+
+## UploadError properties
+
+| Property | Meaning |
+|---|---|
+| `errorCode` | Stable identifier for the failure |
+| `status`, `statusCode` | HTTP status |
+| `message` | Fixed, generic description of the failure |
+| `expose` | `true` when `status` is below 500 |
+| `field` | Form field involved, when known |
+| `filename` | File name sent by the client, when known. Untrusted |
+| `cause` | Underlying error, when there is one |
+| `cleanupErrors` | Errors from removing files after the failure. Not enumerable |
+
+`UploadError` has no `code` property. Use `errorCode`.
+
+Log `cause` and `cleanupErrors` on the server. They can contain internal storage details, so keep them out of responses.
+
+## Error codes
+
+| `errorCode` | Status | Meaning |
+|---|---|---|
+| `FILE_REQUIRED` | 400 | A required file is missing |
+| `FILE_EMPTY` | 400 | The file has 0 bytes |
+| `TOO_MANY_FILES` | 400 | More files than the field allows |
+| `UNEXPECTED_FIELD` | 400 | A file was sent in a field you did not define |
+| `MALFORMED_BODY` | 400 | The request body could not be read, or was already read |
+| `TEXT_FIELD_LIMIT` | 400 | A text field limit was exceeded |
+| `REQUEST_ABORTED` | 400 | The client disconnected |
+| `FILE_TOO_LARGE` | 413 | A file is larger than `maxSize` |
+| `REQUEST_TOO_LARGE` | 413 | The request is larger than `maxTotalSize` |
+| `NOT_MULTIPART` | 415 | The request is not `multipart/form-data` |
+| `TYPE_NOT_ALLOWED` | 415 | The file type is not accepted |
+| `TYPE_MISMATCH` | 415 | The content does not match the file's label |
+| `INVALID_KEY` | 500 | The `key` function returned an unsafe key |
+| `STORAGE_FAILED` | 500 | Storage reported an error |
+
+For `INVALID_KEY` and `STORAGE_FAILED`, check `cause` for the reason.
+
+## Customise one response
+
+```ts
+const handler: ErrorRequestHandler = (error, _req, res, next) => {
+  if (!(error instanceof UploadError)) return next(error);
+  const message =
+    error.errorCode === 'FILE_TOO_LARGE'
+      ? 'Choose a smaller file.'
+      : error.message;
+  res.status(error.status).json({ error: message, code: error.errorCode });
+};
+
+app.use(handler);
+```
+
+## Convert to your own error type
+
+Use `onError` on `createUploader` to replace upload errors before they reach your error handler.
+
+```ts
+class AppError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly reason: string,
+  ) {
+    super(message);
+  }
+}
+
+const uploader = createUploader({
+  onError: (error) => {
+    if (error.status >= 500) console.error(error, error.cause);
+    return new AppError(error.message, error.status, error.errorCode);
+  },
+});
+```
+
+`onError` receives the error and the request, and may be async. Returning nothing, or any other non-object value, keeps the original `UploadError`. If `onError` throws an object, that object is passed on instead.
+
+## Errors that are not UploadError
+
+- An `Error` thrown by a `key` function is passed on unchanged and does not go through `onError`.
+- Invalid options throw a `TypeError` when you set up the uploader or middleware.
+- Calling `.get(req)` for a request the middleware did not handle throws a plain `Error`.
+
+## Cleanup after a failure
+
+Files already stored by the failed upload are removed. Cleanup waits up to 5 seconds for storage work still in progress. If removal fails, those files stay in storage and the errors are in `cleanupErrors`. An `Error` thrown by your own `key` function is passed on as it is, without `cleanupErrors`.
+
+With cloud storage, a file can remain if the connection drops after it was stored but before the service confirmed it. Files are also kept when your own handler rejects the request after a successful upload. See [File management](/docs/guides/file-management).
+
+## Next steps
+
+- [Troubleshooting](/docs/guides/troubleshooting)
+- [Memory storage](/docs/storage/memory) to start on storage options
+- [API reference](/docs/api-reference)
