@@ -27,7 +27,7 @@ Actions: GitHub, Get Started, theme toggle and search.
 - **Product:** Documentation, Examples, Changelog
 - **Learn:** Getting started, Comparisons, Migration, Blog, RSS feed
 - **Project:** GitHub, npm, Community, Security policy
-- License and maintainer credit
+- License and maintainer credit. The maintainer's name links to <https://devfresher.me>
 
 ## URL conventions
 

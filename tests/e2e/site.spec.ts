@@ -40,6 +40,7 @@ test('homepage calls to action and links lead to the right places', async ({ pag
   const footer = page.locator('body > footer');
   await expect(footer.getByRole('link', { name: 'GitHub', exact: true })).toHaveAttribute('href', site.github);
   await expect(footer.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute('href', site.npm);
+  await expect(footer.getByRole('link', { name: site.author, exact: true })).toHaveAttribute('href', site.authorUrl);
 
   await hero.getByRole('link', { name: 'Get Started' }).click();
   await expect(page).toHaveURL('/docs/getting-started');

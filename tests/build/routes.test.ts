@@ -110,7 +110,7 @@ describe('links', () => {
     }
   });
 
-  it('only links externally to the package repository and npm', () => {
+  it('only links externally to the package repository, npm and the maintainer', () => {
     const external = new Set<string>();
     for (const page of pages) {
       for (const { attrs } of tags(page.body, 'a')) {
@@ -119,7 +119,7 @@ describe('links', () => {
       }
     }
     expect(external.size).toBeGreaterThan(0);
-    expect([...external].filter((href) => href !== site.npm && href !== site.github && !href.startsWith(`${site.github}/`))).toEqual([]);
+    expect([...external].filter((href) => href !== site.npm && href !== site.authorUrl && href !== site.github && !href.startsWith(`${site.github}/`))).toEqual([]);
   });
 
   it('has unique ids and valid ARIA references', () => {

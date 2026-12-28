@@ -68,7 +68,7 @@ Checked on the live site on 28 December 2026:
 - The sitemap and RSS feed parsed as valid XML. `robots.txt` allows all crawlers and names `https://filewizardry.pages.dev/sitemap-index.xml`.
 - `/docs/v2` sends `X-Robots-Tag: noindex`.
 - The live `llms-full.txt` matched the local build and includes `cleanupRejected`.
-- External links go only to the package repository and npm. Every linked source path exists at its tag or on `main`.
+- External links go only to the package repository, npm and the maintainer's website. Every linked source path exists at its tag or on `main`.
 - `tests/build/seo.test.ts` now also checks the Open Graph and Twitter tags and the release named in the llms files. `tests/build/routes.test.ts` checks external link targets.
 
 ### Metadata for A11
